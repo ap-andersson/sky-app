@@ -48,7 +48,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -150,9 +149,7 @@ fun AircraftSheet(
                     .fillMaxWidth()
                     .height(with(density) { fullH.toDp() }),
                 shape = RoundedCornerShape(topStart = 24.dp * (1 - progress), topEnd = 24.dp * (1 - progress)),
-                // Light mode: a lighter slate than the page background, so the step to the white
-                // value boxes is about as gentle as in dark mode.
-                color = if (isLightTheme()) SHEET_LIGHT else MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 tonalElevation = 2.dp,
                 shadowElevation = 12.dp,
@@ -470,8 +467,3 @@ private fun AltitudeTile(a: Aircraft, modifier: Modifier = Modifier) {
         }
     }
 }
-
-private val SHEET_LIGHT = Color(0xFFF3F4F7)
-
-@Composable
-private fun isLightTheme() = MaterialTheme.colorScheme.background.luminance() > 0.5f
