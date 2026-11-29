@@ -3,6 +3,7 @@ package se.andynet.skyapp.ui.map
 import androidx.core.graphics.ColorUtils
 import se.andynet.skyapp.data.LabelField
 import se.andynet.skyapp.data.adsb.Aircraft
+import se.andynet.skyapp.data.routes.Route
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -61,8 +62,8 @@ object Fmt {
         }
     }
 
-    /** Map label: identity on the first line, numbers on the second. */
-    fun label(a: Aircraft, fields: Set<LabelField>): String {
+    /** Map label: identity on the first line, the route on its own line, numbers last. */
+    fun label(a: Aircraft, fields: Set<LabelField>, route: Route? = null): String {
         if (fields.isEmpty()) return ""
         val line1 = buildList {
             if (LabelField.CALLSIGN in fields) (a.callsign ?: a.registration ?: a.hex.uppercase()).let(::add)
@@ -82,7 +83,8 @@ object Fmt {
             }
             if (LabelField.SQUAWK in fields) a.squawk?.let(::add)
         }
-        return listOf(line1, line2).filter { it.isNotEmpty() }.joinToString("\n") { it.joinToString(" ") }
+        val routeLine = if (LabelField.ROUTE in fields && route != null) listOf(route.airports.joinToString("-") { it.code }) else emptyList()
+        return listOf(line1, routeLine, line2).filter { it.isNotEmpty() }.joinToString("\n") { it.joinToString(" ") }
     }
 
     private val categories = mapOf(

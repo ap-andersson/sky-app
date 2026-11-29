@@ -21,6 +21,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import se.andynet.skyapp.data.adsb.ChunkHistory
+import se.andynet.skyapp.data.photos.Photo
+import se.andynet.skyapp.data.photos.Planespotters
+import se.andynet.skyapp.data.routes.Route
+import se.andynet.skyapp.data.routes.RouteService
 import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.data.SettingsRepository
 import se.andynet.skyapp.data.adsb.AdsbApi
@@ -39,11 +43,17 @@ data class MapUiState(
     val selectedHex: String? = null,
     /** Full recent track of the selected aircraft (server trace + live points). */
     val selectedTrail: List<TrailPoint> = emptyList(),
+    /** Known routes by normalized callsign (adsb.im). */
+    val routes: Map<String, Route> = emptyMap(),
+    /** Photo of the selected aircraft, once loaded (null: none or not yet). */
+    val selectedPhoto: Photo? = null,
     val lastSuccessMs: Long = 0,
     val error: String? = null,
     val totalAircraft: Int = 0,
 ) {
     val selected: Aircraft? get() = selectedHex?.let { h -> aircraft.firstOrNull { it.hex == h } }
+
+    fun routeOf(a: Aircraft): Route? = RouteService.normalize(a.callsign)?.let { routes[it] }
 }
 
 class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
@@ -60,6 +70,9 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
     var camera: CameraState? = null
 
     private val history = ChunkHistory { settings.value.adsbUrl }
+    private val routeService = RouteService()
+    private val planespotters = Planespotters()
+    private var photoJob: Job? = null
 
     private val trails = HashMap<String, ArrayDeque<TrailPoint>>()
     private var traceJob: Job? = null
@@ -72,6 +85,7 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
     private val backfillLock = Mutex()
 
     init {
+        viewModelScope.launch { routeService.routes.collect { r -> _state.update { it.copy(routes = r) } } }
         // A longer trail setting needs older history than we have.
         viewModelScope.launch {
             settings.map { it.trailSeconds }.distinctUntilChanged().collect { secs ->
@@ -93,6 +107,9 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
                 val (now, list) = api.aircraft()
                 applyPoll(now, list)
                 failures = 0
+                // Routes for everything on the map, batched (PLAN.md D21). Runs alongside polling.
+                for (a in _state.value.aircraft) routeService.request(a.callsign, a.lat, a.lon)
+                viewModelScope.launch { routeService.pump() }
                 delay(receiver.refreshMs)
             } catch (e: CancellationException) {
                 throw e
@@ -213,7 +230,14 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
         if (hex == _state.value.selectedHex) return
         traceJob?.cancel()
         val live = hex?.let { trails[it]?.toList() }.orEmpty()
-        _state.update { it.copy(selectedHex = hex, selectedTrail = live) }
+        _state.update { it.copy(selectedHex = hex, selectedTrail = live, selectedPhoto = null) }
+        photoJob?.cancel()
+        if (hex != null) photoJob = viewModelScope.launch {
+            val photo = runCatching { planespotters.photo(hex) }
+                .onFailure { e -> if (e !is CancellationException) Log.w(TAG, "photo $hex failed", e) }
+                .getOrNull() ?: return@launch
+            _state.update { if (it.selectedHex == hex) it.copy(selectedPhoto = photo) else it }
+        }
         if (hex == null || _state.value.receiver?.haveTraces == false) return
         traceJob = viewModelScope.launch {
             val trace = runCatching { api.recentTrace(hex) }

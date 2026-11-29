@@ -11,6 +11,7 @@ object AppIcons {
     val Radio = Lucide.drawable.lucide_ic_radio
     val History = Lucide.drawable.lucide_ic_history
     val Settings = Lucide.drawable.lucide_ic_settings
+    val ChevronUp = Lucide.drawable.lucide_ic_chevron_up
     val ChevronDown = Lucide.drawable.lucide_ic_chevron_down
     val Back = Lucide.drawable.lucide_ic_arrow_left
     val Check = Lucide.drawable.lucide_ic_check

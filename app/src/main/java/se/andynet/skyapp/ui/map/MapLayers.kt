@@ -3,6 +3,8 @@ package se.andynet.skyapp.ui.map
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.core.content.ContextCompat
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.eq
@@ -65,8 +67,9 @@ object MapIds {
     const val LYR_TRAILS = "trails"
     const val LYR_SELECTED_TRAIL = "selected-trail"
     const val LYR_RECEIVER = "receiver"
-    const val LYR_SELECTED_RING = "selected-ring"
+    const val LYR_SELECTED_OUTLINE = "selected-outline"
     const val IMG_PLANE = "plane"
+    const val IMG_PLANE_OUTLINE = "plane-outline"
 
     /** Labels show from this zoom up, so a zoomed-out map isn't covered in text. */
     const val LABEL_MIN_ZOOM = 5f
@@ -74,7 +77,9 @@ object MapIds {
 
 /** Adds sources, layers and the plane icon to a freshly loaded style. */
 fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSettings) {
-    style.addImage(MapIds.IMG_PLANE, planeBitmap(context), true) // SDF: tinted per aircraft
+    val plane = planeBitmap(context)
+    style.addImage(MapIds.IMG_PLANE, plane, true) // SDF: tinted per aircraft
+    style.addImage(MapIds.IMG_PLANE_OUTLINE, outlineBitmap(context, plane), true)
 
     style.addSource(GeoJsonSource(MapIds.SRC_TRAILS))
     style.addSource(GeoJsonSource(MapIds.SRC_SELECTED_TRAIL))
@@ -101,13 +106,17 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             circleStrokeWidth(2f),
         )
     )
-    // Ring under the selected aircraft. (An SDF icon halo would draw the whole bitmap as a box.)
+    // Outline under the selected aircraft: a slightly fattened plane in a light colour (dark on
+    // the light map), drawn below the normal icon so only its edge shows.
     style.addLayer(
-        CircleLayer(MapIds.LYR_SELECTED_RING, MapIds.SRC_AIRCRAFT).withProperties(
-            circleRadius(SELECTED_RING_RADIUS * settings.iconScale),
-            circleColor(if (dark) "rgba(255,255,255,0.15)" else "rgba(0,0,0,0.12)"),
-            circleStrokeColor(if (dark) "#FFFFFF" else "#000000"),
-            circleStrokeWidth(2f),
+        SymbolLayer(MapIds.LYR_SELECTED_OUTLINE, MapIds.SRC_AIRCRAFT).withProperties(
+            iconImage(MapIds.IMG_PLANE_OUTLINE),
+            iconRotate(get("track")),
+            iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            iconAllowOverlap(true),
+            iconIgnorePlacement(true),
+            iconSize(settings.iconScale * BASE_ICON_SIZE),
+            iconColor(if (dark) "#FFFFFF" else "#000000"),
         ).withFilter(eq(get("selected"), literal(true)))
     )
     style.addLayer(
@@ -144,12 +153,11 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
 /** Applies settings that can change without reloading the style. */
 fun applySettings(style: Style, settings: AppSettings) {
     style.getLayer(MapIds.LYR_AIRCRAFT)?.setProperties(iconSize(settings.iconScale * BASE_ICON_SIZE))
-    style.getLayer(MapIds.LYR_SELECTED_RING)?.setProperties(circleRadius(SELECTED_RING_RADIUS * settings.iconScale))
+    style.getLayer(MapIds.LYR_SELECTED_OUTLINE)?.setProperties(iconSize(settings.iconScale * BASE_ICON_SIZE))
     style.getLayer(MapIds.LYR_LABELS)?.setProperties(textOffset(labelOffset(settings.iconScale)))
 }
 
 private const val BASE_ICON_SIZE = 0.5f // bitmap is 2x for sharpness
-private const val SELECTED_RING_RADIUS = 16f
 
 /** Label offset in ems: clear of the icon's right edge (the icon is ~24 dp at 100 %). */
 private fun labelOffset(iconScale: Float) = arrayOf(1.6f * iconScale + 0.3f, 0f)
@@ -162,6 +170,23 @@ private fun planeBitmap(context: Context): Bitmap {
     d.draw(Canvas(bmp))
     return bmp
 }
+
+/**
+ * The plane grown by a few pixels in every direction (drawn 16 times around a circle).
+ * The bitmap is shown at half size, so [OUTLINE_DP] * 2 here gives OUTLINE_DP on screen.
+ */
+private fun outlineBitmap(context: Context, plane: Bitmap): Bitmap {
+    val out = Bitmap.createBitmap(plane.width, plane.height, Bitmap.Config.ARGB_8888)
+    val c = Canvas(out)
+    val r = context.resources.displayMetrics.density * OUTLINE_DP * 2
+    for (i in 0 until 16) {
+        val a = 2 * Math.PI * i / 16
+        c.drawBitmap(plane, (cos(a) * r).toFloat(), (sin(a) * r).toFloat(), null)
+    }
+    return out
+}
+
+private const val OUTLINE_DP = 1.5f
 
 /**
  * Splits a trail into runs of the same colour. Altitudes are bucketed to 500 ft so a

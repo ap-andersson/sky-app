@@ -16,6 +16,7 @@ enum class ThemeMode { AUTO, LIGHT, DARK }
 /** Fields that can be shown in an aircraft's map label, in display order. */
 enum class LabelField(val title: String) {
     CALLSIGN("Callsign"),
+    ROUTE("Route"),
     REGISTRATION("Registration"),
     TYPE("Type"),
     ALTITUDE("Altitude"),
@@ -28,7 +29,7 @@ enum class LabelPreset(val title: String, val fields: Set<LabelField>) {
     NONE("None", emptySet()),
     MINIMAL("Minimal", setOf(LabelField.CALLSIGN)),
     STANDARD("Standard", setOf(LabelField.CALLSIGN, LabelField.ALTITUDE)),
-    DETAILED("Detailed", setOf(LabelField.CALLSIGN, LabelField.TYPE, LabelField.ALTITUDE, LabelField.SPEED)),
+    DETAILED("Detailed", setOf(LabelField.CALLSIGN, LabelField.ROUTE, LabelField.TYPE, LabelField.ALTITUDE, LabelField.SPEED)),
 }
 
 /** Base URLs default to the public hosts (PLAN.md D3). */

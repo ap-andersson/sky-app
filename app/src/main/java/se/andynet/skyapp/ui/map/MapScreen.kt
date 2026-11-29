@@ -2,14 +2,10 @@ package se.andynet.skyapp.ui.map
 
 import android.graphics.RectF
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
-import se.andynet.skyapp.data.adsb.Aircraft
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -204,38 +200,15 @@ fun MapScreen(
 
         navBar()
 
-        // Keep the last aircraft so the sheet still has content while it slides away.
-        var shown by remember { mutableStateOf<Aircraft?>(null) }
-        if (selected != null) shown = selected
-        val sheetAircraft = shown
-
-        AnimatedVisibility(
-            visible = selected != null && !expanded,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically { it },
-            exit = slideOutVertically { it },
-        ) {
-            if (sheetAircraft != null) {
-                AircraftSummary(
-                    sheetAircraft,
-                    onExpand = { expanded = true },
-                    onClose = { vm.select(null) },
-                )
-            }
-        }
-        AnimatedVisibility(
-            visible = selected != null && expanded,
-            enter = slideInVertically { it },
-            exit = slideOutVertically { it },
-        ) {
-            if (sheetAircraft != null) {
-                AircraftDetails(
-                    sheetAircraft, onCollapse = { expanded = false },
-                    bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
+        AircraftSheet(
+            aircraft = selected,
+            route = selected?.let { state.routeOf(it) },
+            photo = state.selectedPhoto,
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            onDismiss = { vm.select(null); expanded = false },
+        )
+        LaunchedEffect(state.selectedHex) { if (state.selectedHex == null) expanded = false }
         if (selected != null) {
             if (expanded) BackHandler { expanded = false } else BackHandler { vm.select(null) }
         }
@@ -281,7 +254,7 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
             addStringProperty("hex", a.hex)
             addNumberProperty("track", a.track ?: 0.0)
             addStringProperty("color", AltitudeColors.hex(a.altitude, a.onGround))
-            addStringProperty("label", Fmt.label(a, se.labelFields))
+            addStringProperty("label", Fmt.label(a, se.labelFields, st.routeOf(a)))
             addBooleanProperty("selected", a.hex == st.selectedHex)
         }
     }
