@@ -48,7 +48,9 @@ private val DarkScheme = darkColorScheme(
     surfaceContainer = Color(0xFF1A1D27),
     surfaceContainerHigh = Color(0xFF1A1D27),
     surfaceContainerHighest = Color(0xFF242836),
-    surfaceTint = Color.Transparent, // flat surfaces, like the web
+    // Flat surfaces, like the web: the tint equals the surface, so elevation adds nothing.
+    // (Color.Transparent would blend in *black* on raised surfaces and darken them.)
+    surfaceTint = Color(0xFF0F1117),
     outline = Color(0xFF4A4E5E),
     outlineVariant = Color(0xFF2A2D3A),
     error = Color(0xFFF87171),
@@ -85,7 +87,7 @@ private val LightScheme = lightColorScheme(
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFFFFFFF),
     surfaceContainerHighest = Color(0xFFDFE1E7),
-    surfaceTint = Color.Transparent,
+    surfaceTint = Color(0xFFF3F4F7), // = surface, see the dark scheme
     outline = Color(0xFFA3A8B4),
     outlineVariant = Color(0xFFD1D4DB),
     error = Color(0xFFB91C1C),
