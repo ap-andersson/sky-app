@@ -23,7 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,7 +46,7 @@ object FloatingNavBarDefaults {
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BottomMargin + Height + ContentGap
 }
 
-data class NavItem(val label: String, val icon: ImageVector)
+data class NavItem(val label: String, @DrawableRes val icon: Int)
 
 /** A rounded bar floating above the content, sized to its items and centred by the caller. */
 @Composable
@@ -80,7 +82,7 @@ fun FloatingNavBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Icon(item.icon, contentDescription = null, tint = fg)
+                    Icon(painterResource(item.icon), contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
                     Text(item.label, style = MaterialTheme.typography.labelSmall, color = fg)
                 }
             }

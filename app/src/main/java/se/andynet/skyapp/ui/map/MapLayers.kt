@@ -37,6 +37,7 @@ import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
 import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
 import org.maplibre.android.style.layers.PropertyFactory.textOffset
 import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
+import org.maplibre.android.style.layers.PropertyFactory.textJustify
 import org.maplibre.android.style.layers.PropertyFactory.textSize
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -128,8 +129,10 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             textColor(if (dark) "#F0F0F0" else "#111111"),
             textHaloColor(if (dark) "#000000" else "#FFFFFF"),
             textHaloWidth(1.5f),
-            textAnchor(Property.TEXT_ANCHOR_TOP),
-            textOffset(arrayOf(0f, 1.3f * settings.iconScale)),
+            // To the right of the icon, vertically centred on it.
+            textAnchor(Property.TEXT_ANCHOR_LEFT),
+            textJustify(Property.TEXT_JUSTIFY_LEFT),
+            textOffset(labelOffset(settings.iconScale)),
             // Always draw every label. With collision detection on, labels were hidden and shown
             // again on every once-a-second update, which looked like blinking.
             textAllowOverlap(true),
@@ -142,11 +145,14 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
 fun applySettings(style: Style, settings: AppSettings) {
     style.getLayer(MapIds.LYR_AIRCRAFT)?.setProperties(iconSize(settings.iconScale * BASE_ICON_SIZE))
     style.getLayer(MapIds.LYR_SELECTED_RING)?.setProperties(circleRadius(SELECTED_RING_RADIUS * settings.iconScale))
-    style.getLayer(MapIds.LYR_LABELS)?.setProperties(textOffset(arrayOf(0f, 1.3f * settings.iconScale)))
+    style.getLayer(MapIds.LYR_LABELS)?.setProperties(textOffset(labelOffset(settings.iconScale)))
 }
 
 private const val BASE_ICON_SIZE = 0.5f // bitmap is 2x for sharpness
 private const val SELECTED_RING_RADIUS = 16f
+
+/** Label offset in ems: clear of the icon's right edge (the icon is ~24 dp at 100 %). */
+private fun labelOffset(iconScale: Float) = arrayOf(1.6f * iconScale + 0.3f, 0f)
 
 private fun planeBitmap(context: Context): Bitmap {
     val d = ContextCompat.getDrawable(context, R.drawable.ic_plane)!!

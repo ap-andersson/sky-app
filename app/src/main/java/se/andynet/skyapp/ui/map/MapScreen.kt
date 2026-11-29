@@ -2,7 +2,14 @@ package se.andynet.skyapp.ui.map
 
 import android.graphics.RectF
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import se.andynet.skyapp.data.adsb.Aircraft
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -53,8 +60,10 @@ import se.andynet.skyapp.ui.theme.isDark
 fun MapScreen(
     vm: MapViewModel,
     modifier: Modifier = Modifier,
-    /** Space at the bottom covered by floating UI (the nav bar); overlays stay above it. */
+    /** Space at the bottom covered by floating UI (the nav bar); map controls stay above it. */
     bottomInset: Dp = 0.dp,
+    /** The app's nav bar. Drawn here so the aircraft sheet can slide up over it. */
+    navBar: @Composable BoxScope.() -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -193,23 +202,42 @@ fun MapScreen(
             modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
         )
 
-        if (selected != null) {
-            if (expanded) {
-                BackHandler { expanded = false }
-                AircraftDetails(
-                    selected, onCollapse = { expanded = false },
-                    bottomInset = bottomInset, modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                BackHandler { vm.select(null) }
+        navBar()
+
+        // Keep the last aircraft so the sheet still has content while it slides away.
+        var shown by remember { mutableStateOf<Aircraft?>(null) }
+        if (selected != null) shown = selected
+        val sheetAircraft = shown
+
+        AnimatedVisibility(
+            visible = selected != null && !expanded,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+        ) {
+            if (sheetAircraft != null) {
                 AircraftSummary(
-                    selected,
+                    sheetAircraft,
                     onExpand = { expanded = true },
                     onClose = { vm.select(null) },
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .padding(start = 8.dp, end = 8.dp, bottom = bottomInset),
                 )
             }
+        }
+        AnimatedVisibility(
+            visible = selected != null && expanded,
+            enter = slideInVertically { it },
+            exit = slideOutVertically { it },
+        ) {
+            if (sheetAircraft != null) {
+                AircraftDetails(
+                    sheetAircraft, onCollapse = { expanded = false },
+                    bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        if (selected != null) {
+            if (expanded) BackHandler { expanded = false } else BackHandler { vm.select(null) }
         }
     }
 }

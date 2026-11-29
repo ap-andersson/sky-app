@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,9 +31,11 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import se.andynet.skyapp.ui.AppIcons
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Slider
@@ -58,7 +58,7 @@ fun SettingsScreen(settings: AppSettings, repo: SettingsRepository, onBack: () -
                 title = { Text("Settings") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(painterResource(AppIcons.Back), contentDescription = "Back")
                     }
                 },
             )
@@ -122,7 +122,7 @@ private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
                 onClick = { scope.launch { repo.setLabelFields(p.fields) } },
                 label = { Text(p.title) },
                 leadingIcon = if (settings.labelFields == p.fields) {
-                    { Icon(Icons.Filled.Check, null) }
+                    { Icon(painterResource(AppIcons.Check), null, Modifier.size(18.dp)) }
                 } else null,
             )
         }

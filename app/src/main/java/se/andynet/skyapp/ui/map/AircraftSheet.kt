@@ -1,6 +1,16 @@
 package se.andynet.skyapp.ui.map
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import se.andynet.skyapp.ui.AppIcons
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,12 +21,6 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,14 +43,38 @@ import se.andynet.skyapp.data.adsb.num
 import se.andynet.skyapp.data.adsb.str
 import java.util.Locale
 
-/** Collapsed sheet: the essentials. Tap it (or the arrow) for everything. */
+/**
+ * Collapsed sheet: the essentials, full width at the bottom of the screen (over the nav bar).
+ * Tap it, press the chevron or drag it up for everything; drag it down to close.
+ */
 @Composable
 fun AircraftSummary(a: Aircraft, onExpand: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    Card(
-        modifier = modifier.fillMaxWidth().clickable(onClick = onExpand),
-        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
+    val threshold = with(LocalDensity.current) { 40.dp.toPx() }
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                var total = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { total = 0f },
+                    onVerticalDrag = { _, dy -> total += dy },
+                    onDragEnd = {
+                        if (total < -threshold) onExpand() else if (total > threshold) onClose()
+                    },
+                )
+            }
+            .clickable(onClick = onExpand),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 3.dp,
+        shadowElevation = 12.dp,
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 14.dp)) {
+        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 4.dp, bottom = 16.dp)) {
+            // Drag handle
+            Box(
+                Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp, bottom = 4.dp)
+                    .size(width = 36.dp, height = 4.dp)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), RoundedCornerShape(2.dp))
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AltitudeDot(a)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
@@ -61,8 +89,8 @@ fun AircraftSummary(a: Aircraft, onExpand: () -> Unit, onClose: () -> Unit, modi
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onExpand) { Icon(Icons.Filled.ExpandLess, "Show details") }
-                IconButton(onClick = onClose) { Icon(Icons.Filled.Close, "Close") }
+                IconButton(onClick = onExpand) { Icon(painterResource(AppIcons.ChevronUp), "Show details") }
+                IconButton(onClick = onClose) { Icon(painterResource(AppIcons.Close), "Close") }
             }
             a.description?.let {
                 Text(
@@ -104,7 +132,7 @@ fun AircraftDetails(a: Aircraft, onCollapse: () -> Unit, modifier: Modifier = Mo
     Surface(modifier = modifier) {
         Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
             Row(Modifier.padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onCollapse) { Icon(Icons.Filled.ExpandMore, "Collapse") }
+                IconButton(onClick = onCollapse) { Icon(painterResource(AppIcons.ChevronDown), "Collapse") }
                 Column(Modifier.weight(1f)) {
                     Text(
                         a.callsign ?: a.registration ?: a.hex.uppercase(),

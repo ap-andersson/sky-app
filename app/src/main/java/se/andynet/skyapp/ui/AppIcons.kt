@@ -1,0 +1,19 @@
+package se.andynet.skyapp.ui
+
+import com.composables.icons.lucide.R as Lucide
+
+/**
+ * Icons used in the app, from Lucide (PLAN.md D17). Lucide ships them as vector
+ * drawables, so use them with `painterResource(AppIcons.Map)`.
+ */
+object AppIcons {
+    val Map = Lucide.drawable.lucide_ic_map
+    val Radio = Lucide.drawable.lucide_ic_radio
+    val History = Lucide.drawable.lucide_ic_history
+    val Settings = Lucide.drawable.lucide_ic_settings
+    val ChevronUp = Lucide.drawable.lucide_ic_chevron_up
+    val ChevronDown = Lucide.drawable.lucide_ic_chevron_down
+    val Close = Lucide.drawable.lucide_ic_x
+    val Back = Lucide.drawable.lucide_ic_arrow_left
+    val Check = Lucide.drawable.lucide_ic_check
+}
