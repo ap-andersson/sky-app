@@ -30,7 +30,6 @@ object MiniPlayerDefaults {
     val Height = 56.dp
     /** Gap between the mini player and the nav bar below it. */
     val Gap = 8.dp
-    const val BackgroundAlpha = 0.92f
 }
 
 /**
@@ -48,8 +47,7 @@ fun MiniPlayer(
     Surface(
         modifier = modifier.height(MiniPlayerDefaults.Height).clip(RoundedCornerShape(percent = 50)).clickable(onClick = onClick),
         shape = RoundedCornerShape(percent = 50),
-        // More opaque than the nav bar: it has text that must stay readable over lists.
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = MiniPlayerDefaults.BackgroundAlpha),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = FloatingNavBarDefaults.BackgroundAlpha),
         // contentColorFor() can't match a translucent colour, so set it explicitly.
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
