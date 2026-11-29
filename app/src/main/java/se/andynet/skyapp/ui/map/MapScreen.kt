@@ -214,6 +214,8 @@ fun MapScreen(
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_TRAILS)?.setGeoJson(featureCollection(f.trails))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_SELECTED_TRAIL)?.setGeoJson(featureCollection(f.selectedTrail))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_RECEIVER)?.setGeoJson(featureCollection(f.receiver))
+                s.getSourceAs<GeoJsonSource>(MapIds.SRC_HEADING)?.setGeoJson(featureCollection(f.heading))
+                s.getSourceAs<GeoJsonSource>(MapIds.SRC_HEADING_TICKS)?.setGeoJson(featureCollection(f.headingTicks))
             }
     }
 
@@ -371,6 +373,8 @@ private class MapFeatures(
     val trails: List<Feature>,
     val selectedTrail: List<Feature>,
     val receiver: List<Feature>,
+    val heading: List<Feature> = emptyList(),
+    val headingTicks: List<Feature> = emptyList(),
 )
 
 private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings): MapFeatures {
@@ -396,5 +400,16 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
     val receiver = st.receiver?.let { r ->
         if (r.lat != null && r.lon != null) listOf(Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat))) else null
     }.orEmpty()
-    return MapFeatures(aircraft, trails, selectedTrail, receiver)
+    // Heading line for the selected plane only (D29), not on the ground.
+    val heading = ArrayList<Feature>()
+    val ticks = ArrayList<Feature>()
+    st.selected?.let { a ->
+        val track = a.track
+        val gs = a.groundSpeed
+        if (!a.onGround && track != null && gs != null && a.hasPosition) {
+            headingFeatures(a.lat!!, a.lon!!, track, gs, se.headingLineMinutes,
+                AltitudeColors.hex(a.altitude, a.onGround), heading, ticks)
+        }
+    }
+    return MapFeatures(aircraft, trails, selectedTrail, receiver, heading, ticks)
 }

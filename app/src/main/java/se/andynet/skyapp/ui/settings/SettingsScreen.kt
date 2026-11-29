@@ -119,6 +119,22 @@ private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
         onValueChangeFinished = { scope.launch { repo.setTrailSeconds(trailSecs) } },
     )
 
+    // Heading line for the selected plane: off, 5, 10, 20 … 60 min.
+    val headingSteps = Defaults.HEADING_LINE_MINUTES
+    var headingIdx by remember(settings.headingLineMinutes) {
+        mutableFloatStateOf(headingSteps.indexOf(settings.headingLineMinutes).coerceAtLeast(0).toFloat())
+    }
+    val headingMin = headingSteps[headingIdx.roundToInt().coerceIn(0, headingSteps.lastIndex)]
+    Text(
+        "Heading line: " + if (headingMin == 0) "off" else "$headingMin min ahead (selected plane)",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Slider(
+        value = headingIdx, onValueChange = { headingIdx = it.roundToInt().toFloat() },
+        valueRange = 0f..headingSteps.lastIndex.toFloat(), steps = headingSteps.size - 2,
+        onValueChangeFinished = { scope.launch { repo.setHeadingLineMinutes(headingMin) } },
+    )
+
     Text("Labels", style = MaterialTheme.typography.bodyMedium)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         LabelPreset.entries.forEach { p ->

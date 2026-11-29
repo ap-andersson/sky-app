@@ -41,6 +41,8 @@ object Defaults {
     const val TRAIL_SECONDS = 90
     const val MAX_TRAIL_SECONDS = 300
     const val TRAIL_STEP_SECONDS = 30
+    /** Heading line lengths to choose from, in minutes (0 = off). PLAN.md D29. */
+    val HEADING_LINE_MINUTES = listOf(0, 5, 10, 20, 30, 40, 50, 60)
     val LABEL_FIELDS = LabelPreset.STANDARD.fields
 }
 
@@ -55,6 +57,8 @@ data class AppSettings(
     val labelFields: Set<LabelField> = Defaults.LABEL_FIELDS,
     /** Show ground vehicles, towers and obstacles (ADS-B category C). Off by default. */
     val showGroundObjects: Boolean = false,
+    /** Dashed line ahead of the selected plane: where it gets in this many minutes. 0 = off. */
+    val headingLineMinutes: Int = 0,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -70,6 +74,7 @@ class SettingsRepository(private val context: Context) {
         val LABEL_FIELDS = stringPreferencesKey("label_fields")
         val SHOW_GROUND_OBJECTS = booleanPreferencesKey("show_ground_objects")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
+        val HEADING_LINE_MINUTES = intPreferencesKey("heading_line_minutes")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -89,6 +94,7 @@ class SettingsRepository(private val context: Context) {
             s.split(',').mapNotNull { n -> LabelField.entries.firstOrNull { it.name == n } }.toSet()
         } ?: Defaults.LABEL_FIELDS,
         showGroundObjects = this[Keys.SHOW_GROUND_OBJECTS] ?: false,
+        headingLineMinutes = (this[Keys.HEADING_LINE_MINUTES] ?: 0).takeIf { it in Defaults.HEADING_LINE_MINUTES } ?: 0,
     )
 
     suspend fun setTheme(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME] = mode.name }
@@ -106,6 +112,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLabelFields(fields: Set<LabelField>) = context.dataStore.edit {
         it[Keys.LABEL_FIELDS] = fields.joinToString(",") { f -> f.name }
     }
+
+    suspend fun setHeadingLineMinutes(m: Int) = context.dataStore.edit { it[Keys.HEADING_LINE_MINUTES] = m }
 
     suspend fun setShowGroundObjects(show: Boolean) = context.dataStore.edit { it[Keys.SHOW_GROUND_OBJECTS] = show }
 

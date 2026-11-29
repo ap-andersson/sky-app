@@ -27,6 +27,7 @@ import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconSize
 import org.maplibre.android.style.layers.PropertyFactory.lineCap
 import org.maplibre.android.style.layers.PropertyFactory.lineColor
+import org.maplibre.android.style.layers.PropertyFactory.lineDasharray
 import org.maplibre.android.style.layers.PropertyFactory.lineJoin
 import org.maplibre.android.style.layers.PropertyFactory.lineOpacity
 import org.maplibre.android.style.layers.PropertyFactory.lineWidth
@@ -66,11 +67,15 @@ object MapIds {
     const val SRC_TRAILS = "trails"
     const val SRC_SELECTED_TRAIL = "selected-trail"
     const val SRC_RECEIVER = "receiver"
+    const val SRC_HEADING = "heading-line"
+    const val SRC_HEADING_TICKS = "heading-ticks"
     const val LYR_AIRCRAFT = "aircraft-icons"
     const val LYR_LABELS = "aircraft-labels"
     const val LYR_TRAILS = "trails"
     const val LYR_SELECTED_TRAIL = "selected-trail"
     const val LYR_RECEIVER = "receiver"
+    const val LYR_HEADING = "heading-line"
+    const val LYR_HEADING_TICKS = "heading-ticks"
     const val LYR_SELECTED_OUTLINE = "selected-outline"
     const val LYR_AIRCRAFT_BORDER = "aircraft-border"
     const val IMG_PLANE = "plane"
@@ -91,6 +96,8 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
     style.addSource(GeoJsonSource(MapIds.SRC_TRAILS))
     style.addSource(GeoJsonSource(MapIds.SRC_SELECTED_TRAIL))
     style.addSource(GeoJsonSource(MapIds.SRC_RECEIVER))
+    style.addSource(GeoJsonSource(MapIds.SRC_HEADING))
+    style.addSource(GeoJsonSource(MapIds.SRC_HEADING_TICKS))
     style.addSource(GeoJsonSource(MapIds.SRC_AIRCRAFT))
 
     style.addLayer(
@@ -103,6 +110,21 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
         LineLayer(MapIds.LYR_SELECTED_TRAIL, MapIds.SRC_SELECTED_TRAIL).withProperties(
             lineColor(toColor(get("color"))), lineWidth(3f),
             lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        )
+    )
+    // Heading line (D29): dashed, in the plane's altitude colour, with a tick every 10 minutes.
+    style.addLayer(
+        LineLayer(MapIds.LYR_HEADING, MapIds.SRC_HEADING).withProperties(
+            lineColor(toColor(get("color"))), lineWidth(2f), lineOpacity(0.9f),
+            lineDasharray(arrayOf(2f, 2f)), lineCap(Property.LINE_CAP_BUTT),
+        )
+    )
+    style.addLayer(
+        CircleLayer(MapIds.LYR_HEADING_TICKS, MapIds.SRC_HEADING_TICKS).withProperties(
+            circleRadius(3f),
+            circleColor(toColor(get("color"))),
+            circleStrokeColor(if (dark) "#0F1117" else "#FFFFFF"),
+            circleStrokeWidth(1f),
         )
     )
     style.addLayer(
@@ -240,3 +262,31 @@ fun trailFeatures(points: List<TrailPoint>, out: MutableList<Feature>) {
 private fun TrailPoint.toPoint() = Point.fromLngLat(lon, lat)
 
 fun featureCollection(list: List<Feature>): FeatureCollection = FeatureCollection.fromFeatures(list)
+
+/**
+ * Where a plane gets along its current track at its current ground speed, as a great-circle
+ * line sampled every minute, plus a tick every 10 minutes (PLAN.md D29).
+ */
+fun headingFeatures(
+    lat: Double, lon: Double, trackDeg: Double, gsKt: Double, minutes: Int, color: String,
+    lines: MutableList<Feature>, ticks: MutableList<Feature>,
+) {
+    if (minutes <= 0 || gsKt < 30) return
+    val metresPerMin = gsKt * 1852.0 / 60.0
+    val pts = (0..minutes).map { m -> destination(lat, lon, trackDeg, metresPerMin * m) }
+    lines += Feature.fromGeometry(LineString.fromLngLats(pts)).apply { addStringProperty("color", color) }
+    for (m in 10..minutes step 10) ticks += Feature.fromGeometry(pts[m]).apply { addStringProperty("color", color) }
+    if (minutes % 10 != 0) ticks += Feature.fromGeometry(pts.last()).apply { addStringProperty("color", color) }
+}
+
+/** Great-circle destination from a start point, bearing (degrees) and distance (metres). */
+private fun destination(lat: Double, lon: Double, bearingDeg: Double, metres: Double): Point {
+    val r = 6_371_000.0
+    val d = metres / r
+    val b = Math.toRadians(bearingDeg)
+    val p1 = Math.toRadians(lat)
+    val l1 = Math.toRadians(lon)
+    val p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b))
+    val l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2))
+    return Point.fromLngLat(Math.toDegrees(l2), Math.toDegrees(p2))
+}
