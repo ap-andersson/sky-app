@@ -45,6 +45,7 @@ import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -75,7 +76,14 @@ fun MapScreen(
 
     val mapView = remember {
         MapLibre.getInstance(context)
-        MapView(context).apply { onCreate(null) }
+        // Until the style has loaded, MapLibre paints the "foreground load colour" (white by
+        // default), which flashed every time the Map tab came back. Use the style's background.
+        val loadColor = if (dark) MapStyles.DARK_BACKGROUND else MapStyles.LIGHT_BACKGROUND
+        val options = MapLibreMapOptions.createFromAttributes(context).foregroundLoadColor(loadColor)
+        MapView(context, options).apply {
+            setBackgroundColor(loadColor)
+            onCreate(null)
+        }
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }

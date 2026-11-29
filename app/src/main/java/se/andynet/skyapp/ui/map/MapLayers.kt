@@ -55,6 +55,10 @@ import se.andynet.skyapp.data.adsb.TrailPoint
 object MapStyles {
     const val DARK = "https://tiles.openfreemap.org/styles/dark"
     const val LIGHT = "https://tiles.openfreemap.org/styles/positron"
+
+    /** The styles' own background colours, shown while a style loads. */
+    const val DARK_BACKGROUND = 0xFF0C0C0C.toInt()
+    const val LIGHT_BACKGROUND = 0xFFF2F3F0.toInt()
 }
 
 object MapIds {
