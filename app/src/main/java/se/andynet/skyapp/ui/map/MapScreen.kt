@@ -32,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -311,7 +312,14 @@ private fun HistoryBanner(h: HistoryTrack, onClose: () -> Unit, modifier: Modifi
 private fun ConnectionWarning(lastSuccessMs: Long, error: String?, modifier: Modifier = Modifier) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
-    val ageS = (now - lastSuccessMs) / 1000
+    // Polling pauses on other tabs and in the background, so count from when the map was
+    // shown again (this is only composed while the map is showing) or the app was resumed.
+    // Otherwise the old timestamp flashed the warning before the first new poll arrived.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val shownSince by produceState(System.currentTimeMillis(), lifecycle) {
+        lifecycle.currentStateFlow.collect { if (it == Lifecycle.State.RESUMED) value = System.currentTimeMillis() }
+    }
+    val ageS = (now - maxOf(lastSuccessMs, shownSince)) / 1000
     val text = when {
         lastSuccessMs == 0L && error != null -> "Can't reach server · retrying"
         lastSuccessMs != 0L && ageS >= 5 -> "No update for ${ageS}s · retrying"
