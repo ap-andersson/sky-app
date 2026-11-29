@@ -45,7 +45,7 @@ import java.util.Locale
 
 /**
  * Collapsed sheet: the essentials, full width at the bottom of the screen (over the nav bar).
- * Tap it, press the chevron or drag it up for everything; drag it down to close.
+ * Tap it or drag it up for everything. Drag it down, or tap the map, to close.
  */
 @Composable
 fun AircraftSummary(a: Aircraft, onExpand: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
@@ -68,7 +68,7 @@ fun AircraftSummary(a: Aircraft, onExpand: () -> Unit, onClose: () -> Unit, modi
         tonalElevation = 3.dp,
         shadowElevation = 12.dp,
     ) {
-        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 4.dp, bottom = 16.dp)) {
+        Column(Modifier.navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             // Drag handle
             Box(
                 Modifier.align(Alignment.CenterHorizontally).padding(top = 8.dp, bottom = 4.dp)
@@ -89,16 +89,14 @@ fun AircraftSummary(a: Aircraft, onExpand: () -> Unit, onClose: () -> Unit, modi
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onExpand) { Icon(painterResource(AppIcons.ChevronUp), "Show details") }
-                IconButton(onClick = onClose) { Icon(painterResource(AppIcons.Close), "Close") }
             }
             a.description?.let {
                 Text(
                     it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, end = 12.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp, end = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                 Tile("Altitude", Fmt.altitude(a))
                 Tile("Speed", Fmt.knots(a.groundSpeed))
                 Tile("V/S", Fmt.rate(a.verticalRate))
