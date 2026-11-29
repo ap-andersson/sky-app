@@ -2,11 +2,10 @@ package se.andynet.skyapp.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import se.andynet.skyapp.data.ThemeMode
 
 @Composable
@@ -16,43 +15,81 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
     ThemeMode.DARK -> true
 }
 
-/**
- * Light theme (PLAN.md D26): the "grouped list" look. A light grey background, white rows
- * and cards on top, and a fixed, deeper blue accent instead of the wallpaper's pale one.
+/*
+ * Colours from sky-history's frontend (sky-history/frontend/src/style.css, :root and
+ * [data-theme="light"]), so the apps look like one family (PLAN.md D26). Fixed palettes: no
+ * Material You, so the app looks the same whatever the wallpaper is.
+ *
+ * Mapping: --bg → background/surface, --surface → rows/cards (surfaceContainer*),
+ * --border → outlineVariant, --text → onSurface, --text-dim → onSurfaceVariant,
+ * --accent → primary, --error → error. Containers are the accent blended onto the surface.
  */
-private val LightScheme = lightColorScheme(
-    primary = Color(0xFF1B5FA8),
+
+private val DarkScheme = darkColorScheme(
+    primary = Color(0xFF4F8FF7),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFD3E3F8),
-    onPrimaryContainer = Color(0xFF0B2A4D),
-    secondary = Color(0xFF4A5D78),
-    onSecondary = Color(0xFFFFFFFF),
-    // Selected rows, the active tab, chips: a soft blue that still reads on white.
-    secondaryContainer = Color(0xFFD6E4F5),
-    onSecondaryContainer = Color(0xFF12263F),
-    tertiary = Color(0xFF6A5A8C),
-    onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFECEFF3),
-    onBackground = Color(0xFF161B22),
-    surface = Color(0xFFECEFF3),
-    onSurface = Color(0xFF161B22),
-    surfaceVariant = Color(0xFFE1E6EC),
-    onSurfaceVariant = Color(0xFF4F5966),
-    // Rows, cards and value boxes sit on the grey background as white.
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF7F8FA),
-    surfaceContainer = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFFE6EAEF),
-    surfaceTint = Color(0xFF1B5FA8),
-    outline = Color(0xFF79818C),
-    outlineVariant = Color(0xFFC9CFD7),
+    primaryContainer = Color(0xFF1E2D4A),
+    onPrimaryContainer = Color(0xFFCFE0FD),
+    secondary = Color(0xFF8B8FA3),
+    onSecondary = Color(0xFF0F1117),
+    secondaryContainer = Color(0xFF233456),
+    onSecondaryContainer = Color(0xFFE4E6EB),
+    tertiary = Color(0xFF34D399),
+    onTertiary = Color(0xFF0F1117),
+    background = Color(0xFF0F1117),
+    onBackground = Color(0xFFE4E6EB),
+    surface = Color(0xFF0F1117),
+    onSurface = Color(0xFFE4E6EB),
+    // Must differ from surfaceContainer: contentColorFor() checks surfaceVariant first, and a
+    // match there gives cards the dim onSurfaceVariant text colour.
+    surfaceVariant = Color(0xFF20232E),
+    onSurfaceVariant = Color(0xFF8B8FA3),
+    surfaceContainerLowest = Color(0xFF0B0D12),
+    surfaceContainerLow = Color(0xFF151821),
+    surfaceContainer = Color(0xFF1A1D27),
+    surfaceContainerHigh = Color(0xFF1A1D27),
+    surfaceContainerHighest = Color(0xFF242836),
+    surfaceTint = Color.Transparent, // flat surfaces, like the web
+    outline = Color(0xFF4A4E5E),
+    outlineVariant = Color(0xFF2A2D3A),
+    error = Color(0xFFF87171),
+    onError = Color(0xFF0F1117),
+    errorContainer = Color(0xFF4A1D1D),
+    onErrorContainer = Color(0xFFFDE2E2),
 )
 
-/** Dark: Material You colours from the wallpaper (always available on minSdk 36). */
+private val LightScheme = lightColorScheme(
+    primary = Color(0xFF2563EB),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFDBE6FD),
+    onPrimaryContainer = Color(0xFF0B2A6B),
+    secondary = Color(0xFF5B6072),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFDCE7FD),
+    onSecondaryContainer = Color(0xFF161A22),
+    tertiary = Color(0xFF047857),
+    onTertiary = Color(0xFFFFFFFF),
+    background = Color(0xFFEEF1F6),
+    onBackground = Color(0xFF161A22),
+    surface = Color(0xFFEEF1F6),
+    onSurface = Color(0xFF161A22),
+    surfaceVariant = Color(0xFFE3E7EF),
+    onSurfaceVariant = Color(0xFF5B6072),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF7F8FB),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFFFFFFF),
+    surfaceContainerHighest = Color(0xFFE3E7EF),
+    surfaceTint = Color.Transparent,
+    outline = Color(0xFFA9AFBD),
+    outlineVariant = Color(0xFFD7DBE4),
+    error = Color(0xFFB91C1C),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFDE2E2),
+    onErrorContainer = Color(0xFF5F1212),
+)
+
 @Composable
 fun SkyTheme(mode: ThemeMode, content: @Composable () -> Unit) {
-    val ctx = LocalContext.current
-    val scheme = if (isDark(mode)) dynamicDarkColorScheme(ctx) else LightScheme
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = if (isDark(mode)) DarkScheme else LightScheme, content = content)
 }
