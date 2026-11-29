@@ -1,5 +1,6 @@
 package se.andynet.skyapp.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +35,8 @@ object FloatingNavBarDefaults {
     val BottomMargin = 12.dp
     /** Extra room above the bar so content doesn't touch it. */
     val ContentGap = 8.dp
+    /** Opacity of the bar's background. */
+    const val BackgroundAlpha = 0.7f
 
     /** Bottom padding that keeps content clear of the bar (and the system nav bar under it). */
     @Composable
@@ -54,9 +57,9 @@ fun FloatingNavBar(
     Surface(
         modifier = modifier.height(FloatingNavBarDefaults.Height),
         shape = RoundedCornerShape(percent = 50),
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
-        tonalElevation = 3.dp,
-        shadowElevation = 8.dp,
+        // Translucent so the map shows through. No shadow: it would show through as a dark smudge.
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = FloatingNavBarDefaults.BackgroundAlpha),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
     ) {
         Row(
             Modifier.padding(6.dp),
