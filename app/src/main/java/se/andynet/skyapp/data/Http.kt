@@ -41,6 +41,15 @@ object Http {
         }
     }
 
+    /** Like [getText], but returns null on 404 instead of throwing. */
+    suspend fun getTextOrNull(url: String): String? = withContext(Dispatchers.IO) {
+        client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
+            if (resp.code == 404) return@use null
+            if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} for $url")
+            resp.body.string()
+        }
+    }
+
     /** GET a URL and return the body as text. Throws IOException on failure or non-2xx. */
     suspend fun getText(url: String): String = withContext(Dispatchers.IO) {
         client.newCall(Request.Builder().url(url).build()).execute().use { resp ->

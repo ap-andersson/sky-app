@@ -23,6 +23,8 @@ import se.andynet.skyapp.playback.PlayKind
 import se.andynet.skyapp.ui.MiniPlayer
 import se.andynet.skyapp.ui.MiniPlayerDefaults
 import se.andynet.skyapp.ui.radio.RadioScreen
+import se.andynet.skyapp.ui.history.HistoryScreen
+import se.andynet.skyapp.ui.history.HistoryViewModel
 import se.andynet.skyapp.ui.radio.RadioViewModel
 import androidx.compose.foundation.layout.BoxScope
 import se.andynet.skyapp.ui.AppIcons
@@ -52,7 +54,6 @@ import se.andynet.skyapp.ui.map.MapScreen
 import se.andynet.skyapp.ui.map.MapViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import se.andynet.skyapp.data.AppSettings
-import se.andynet.skyapp.ui.placeholder.ConnectionCheckScreen
 import se.andynet.skyapp.ui.settings.SettingsScreen
 import se.andynet.skyapp.ui.theme.SkyTheme
 import se.andynet.skyapp.ui.theme.isDark
@@ -97,6 +98,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     val app = LocalContext.current.applicationContext as SkyApp
     val mapVm: MapViewModel = viewModel { MapViewModel(app.settings) }
     val radioVm: RadioViewModel = viewModel { RadioViewModel(app.settings, app.player) }
+    val historyVm: HistoryViewModel = viewModel { HistoryViewModel(app.settings) }
     val nowPlaying by app.player.state.collectAsStateWithLifecycle()
     val showMiniPlayer = nowPlaying.kind != PlayKind.NONE
 
@@ -139,26 +141,23 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
                 vm = mapVm,
                 bottomInset = barSpace,
                 navBar = navBar,
+                onShowHistory = { hex -> historyVm.openAircraft(hex); tab = Tab.HISTORY },
             )
-            Tab.RADIO, Tab.HISTORY -> Scaffold(
+            Tab.HISTORY -> HistoryScreen(
+                historyVm,
+                onShowTrack = { track -> mapVm.showHistory(track); tab = Tab.MAP },
+                bottomPadding = barSpace,
+            )
+            Tab.RADIO -> Scaffold(
                 topBar = { TopAppBar(title = { Text(tab.label) }) },
                 contentWindowInsets = WindowInsets.statusBars,
             ) { padding ->
-                if (tab == Tab.RADIO) {
-                    RadioScreen(
-                        radioVm, nowPlaying,
-                        onTogglePlayPause = { app.player.togglePlayPause() },
-                        modifier = Modifier.padding(padding),
-                        bottomPadding = barSpace,
-                    )
-                } else {
-                    // Placeholder until phase 3.
-                    ConnectionCheckScreen(
-                        title = "History — Phase 3",
-                        url = "${settings.historyUrl}/api/stats",
-                        modifier = Modifier.padding(padding).padding(bottom = barSpace),
-                    )
-                }
+                RadioScreen(
+                    radioVm, nowPlaying,
+                    onTogglePlayPause = { app.player.togglePlayPause() },
+                    modifier = Modifier.padding(padding),
+                    bottomPadding = barSpace,
+                )
             }
         }
 

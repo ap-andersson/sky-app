@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import se.andynet.skyapp.data.adsb.ChunkHistory
+import se.andynet.skyapp.ui.history.HistoryTrack
 import se.andynet.skyapp.data.photos.Photo
 import se.andynet.skyapp.data.photos.Planespotters
 import se.andynet.skyapp.data.routes.Route
@@ -47,6 +48,8 @@ data class MapUiState(
     val routes: Map<String, Route> = emptyMap(),
     /** Photo of the selected aircraft, once loaded (null: none or not yet). */
     val selectedPhoto: Photo? = null,
+    /** A past flight shown instead of live traffic (from the History tab), or null. */
+    val historyTrack: HistoryTrack? = null,
     val lastSuccessMs: Long = 0,
     val error: String? = null,
     val totalAircraft: Int = 0,
@@ -225,6 +228,14 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
         trails.values.forEach { q -> while (q.isNotEmpty() && q.first().t < cutoff) q.removeFirst() }
         _state.update { it.copy(trails = trailSnapshot(keep)) }
     }
+
+    /** Shows a past flight's track on the map (live traffic is hidden meanwhile). */
+    fun showHistory(track: HistoryTrack) {
+        select(null)
+        _state.update { it.copy(historyTrack = track) }
+    }
+
+    fun clearHistory() = _state.update { it.copy(historyTrack = null) }
 
     fun select(hex: String?) {
         if (hex == _state.value.selectedHex) return

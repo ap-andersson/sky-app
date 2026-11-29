@@ -3,6 +3,19 @@ package se.andynet.skyapp.ui.map
 import android.graphics.RectF
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLngBounds
+import se.andynet.skyapp.ui.AppIcons
+import se.andynet.skyapp.ui.history.HistoryTrack
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
@@ -61,6 +74,8 @@ fun MapScreen(
     bottomInset: Dp = 0.dp,
     /** The app's nav bar. Drawn here so the aircraft sheet can slide up over it. */
     navBar: @Composable BoxScope.() -> Unit = {},
+    /** "Past flights" in the aircraft sheet: open History for this hex. */
+    onShowHistory: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -120,6 +135,7 @@ fun MapScreen(
             m.uiSettings.isCompassEnabled = true
             m.uiSettings.isLogoEnabled = false
             m.addOnMapClickListener { latLng ->
+                if (vm.state.value.historyTrack != null) return@addOnMapClickListener true
                 val p = m.projection.toScreenLocation(latLng)
                 val r = 30f * context.resources.displayMetrics.density / 2
                 val hit = m.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), MapIds.LYR_AIRCRAFT)
@@ -173,6 +189,18 @@ fun MapScreen(
         m.uiSettings.setCompassMargins(0, topInsetPx + margin, margin, 0)
     }
 
+    // Fit a history track into view, clear of the banner and the floating UI.
+    LaunchedEffect(map, style, state.historyTrack) {
+        val m = map ?: return@LaunchedEffect
+        val h = state.historyTrack ?: return@LaunchedEffect
+        if (style == null) return@LaunchedEffect
+        val bounds = LatLngBounds.Builder().includes(h.points.map { LatLng(it.lat, it.lon) }).build()
+        val pad = with(density) { 48.dp.roundToPx() }
+        val top = topInsetPx + with(density) { 96.dp.roundToPx() }
+        val bottom = with(density) { bottomInset.roundToPx() } + pad
+        m.easeCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad, top, pad, bottom), 600)
+    }
+
     LaunchedEffect(style, settings.iconScale) { style?.let { applySettings(it, settings) } }
 
     // Push data to the map whenever state or relevant settings change.
@@ -206,6 +234,14 @@ fun MapScreen(
             modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
         )
 
+        state.historyTrack?.let { h ->
+            BackHandler { vm.clearHistory() }
+            HistoryBanner(
+                h, onClose = vm::clearHistory,
+                modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
+            )
+        }
+
         navBar()
 
         AircraftSheet(
@@ -215,10 +251,33 @@ fun MapScreen(
             expanded = expanded,
             onExpandedChange = { expanded = it },
             onDismiss = { vm.select(null); expanded = false },
+            onShowHistory = { hex -> expanded = false; vm.select(null); onShowHistory(hex) },
         )
         LaunchedEffect(state.selectedHex) { if (state.selectedHex == null) expanded = false }
         if (selected != null) {
             if (expanded) BackHandler { expanded = false } else BackHandler { vm.select(null) }
+        }
+    }
+}
+
+/** Shown while a past flight is on the map; ✕ goes back to live traffic. */
+@Composable
+private fun HistoryBanner(h: HistoryTrack, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        shadowElevation = 6.dp,
+    ) {
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("HISTORY · ${h.title}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(h.subtitle, style = MaterialTheme.typography.bodySmall)
+            }
+            IconButton(onClick = onClose) {
+                Icon(painterResource(AppIcons.Close), "Back to live traffic", Modifier.size(20.dp))
+            }
         }
     }
 }
@@ -249,6 +308,32 @@ private fun ConnectionWarning(lastSuccessMs: Long, error: String?, modifier: Mod
     }
 }
 
+/** History mode: only the past flight's track, with the plane at its last position. */
+private fun historyFeatures(st: MapUiState, h: HistoryTrack): MapFeatures {
+    val line = ArrayList<Feature>()
+    trailFeatures(h.points, line)
+    val last = h.points.last()
+    val prev = h.points.getOrNull(h.points.size - 2) ?: last
+    val plane = Feature.fromGeometry(Point.fromLngLat(last.lon, last.lat)).apply {
+        addStringProperty("hex", "")
+        addNumberProperty("track", bearing(prev.lat, prev.lon, last.lat, last.lon))
+        addStringProperty("color", AltitudeColors.hex(last.alt, last.onGround))
+        addStringProperty("label", h.title)
+        addBooleanProperty("selected", true)
+    }
+    val receiver = st.receiver?.let { r ->
+        if (r.lat != null && r.lon != null) listOf(Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat))) else null
+    }.orEmpty()
+    return MapFeatures(listOf(plane), emptyList(), line, receiver)
+}
+
+private fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+    val p1 = Math.toRadians(lat1); val p2 = Math.toRadians(lat2); val dl = Math.toRadians(lon2 - lon1)
+    val y = Math.sin(dl) * Math.cos(p2)
+    val x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)
+    return (Math.toDegrees(Math.atan2(y, x)) + 360) % 360
+}
+
 private class MapFeatures(
     val aircraft: List<Feature>,
     val trails: List<Feature>,
@@ -257,6 +342,7 @@ private class MapFeatures(
 )
 
 private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings): MapFeatures {
+    st.historyTrack?.let { return historyFeatures(st, it) }
     val aircraft = st.aircraft.map { a ->
         Feature.fromGeometry(Point.fromLngLat(a.lon!!, a.lat!!)).apply {
             addStringProperty("hex", a.hex)

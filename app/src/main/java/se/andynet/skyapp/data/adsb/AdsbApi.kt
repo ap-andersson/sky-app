@@ -90,8 +90,23 @@ class AdsbApi(private val baseUrl: () -> String) {
      */
     suspend fun recentTrace(hex: String): List<TrailPoint> {
         val h = hex.lowercase()
-        val url = "${baseUrl()}/data/traces/${h.takeLast(2)}/trace_recent_$h.json"
-        val o = Http.json.parseToJsonElement(Http.getText(url)).jsonObject
+        return parseTrace(Http.getText("${baseUrl()}/data/traces/${h.takeLast(2)}/trace_recent_$h.json"))
+    }
+
+    /**
+     * A whole UTC day's trace of one aircraft from readsb's globe_history on our own server
+     * (receiver.json `haveReplay`). Null if the receiver never heard it that day.
+     */
+    suspend fun historyTrace(hex: String, date: java.time.LocalDate): List<TrailPoint>? {
+        val h = hex.lowercase()
+        val path = "%04d/%02d/%02d".format(date.year, date.monthValue, date.dayOfMonth)
+        val text = Http.getTextOrNull("${baseUrl()}/globe_history/$path/traces/${h.takeLast(2)}/trace_full_$h.json")
+        return text?.let { parseTrace(it) }
+    }
+
+    /** readsb trace JSON: `timestamp` plus `trace` entries `[dt, lat, lon, alt|"ground"|null, ...]`. */
+    private fun parseTrace(text: String): List<TrailPoint> {
+        val o = Http.json.parseToJsonElement(text).jsonObject
         val base = o.num("timestamp") ?: return emptyList()
         return o["trace"]?.jsonArray.orEmpty().mapNotNull { e ->
             val a = e as? JsonArray ?: return@mapNotNull null

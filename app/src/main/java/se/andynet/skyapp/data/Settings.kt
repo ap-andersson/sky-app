@@ -69,6 +69,7 @@ class SettingsRepository(private val context: Context) {
         val TRAIL_SECONDS = intPreferencesKey("trail_seconds")
         val LABEL_FIELDS = stringPreferencesKey("label_fields")
         val SHOW_GROUND_OBJECTS = booleanPreferencesKey("show_ground_objects")
+        val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -107,6 +108,19 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setShowGroundObjects(show: Boolean) = context.dataStore.edit { it[Keys.SHOW_GROUND_OBJECTS] = show }
+
+    /** History searches, newest first (PLAN.md D25). */
+    val recentSearches: Flow<List<RecentSearch>> = context.dataStore.data.map { p ->
+        p[Keys.RECENT_SEARCHES]?.let { RecentSearch.decodeList(it) }.orEmpty()
+    }
+
+    suspend fun addRecentSearch(search: RecentSearch) = context.dataStore.edit { p ->
+        val list = p[Keys.RECENT_SEARCHES]?.let { RecentSearch.decodeList(it) }.orEmpty()
+        val next = (listOf(search) + list.filter { it != search }).take(RecentSearch.MAX)
+        p[Keys.RECENT_SEARCHES] = RecentSearch.encodeList(next)
+    }
+
+    suspend fun clearRecentSearches() = context.dataStore.edit { it.remove(Keys.RECENT_SEARCHES) }
 
     private fun String.cleanUrl() = trim().trimEnd('/')
 }

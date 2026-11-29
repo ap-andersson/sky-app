@@ -19,4 +19,13 @@ object AppIcons {
     val Pause = Lucide.drawable.lucide_ic_pause
     val Close = Lucide.drawable.lucide_ic_x
     val AudioLines = Lucide.drawable.lucide_ic_audio_lines
+    val Search = Lucide.drawable.lucide_ic_search
+    val ExternalLink = Lucide.drawable.lucide_ic_external_link
+    val Calendar = Lucide.drawable.lucide_ic_calendar
+    val ChevronLeft = Lucide.drawable.lucide_ic_chevron_left
+    val ChevronRight = Lucide.drawable.lucide_ic_chevron_right
+    val Filters = Lucide.drawable.lucide_ic_sliders_horizontal
+    val Plane = Lucide.drawable.lucide_ic_plane
+    val Route = Lucide.drawable.lucide_ic_route
+    val Trash = Lucide.drawable.lucide_ic_trash_2
 }

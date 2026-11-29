@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -89,6 +90,7 @@ fun AircraftSheet(
     onExpandedChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onShowHistory: (String) -> Unit = {},
 ) {
     // Keep showing the last aircraft while the sheet slides away.
     var shown by remember { mutableStateOf<Aircraft?>(null) }
@@ -180,7 +182,7 @@ fun AircraftSheet(
                             .padding(bottom = with(density) { navInset.toDp() } + 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        SheetBody(a, route, photo)
+                        SheetBody(a, route, photo, onShowHistory = { onShowHistory(a.hex) })
                     }
                 }
             }
@@ -228,7 +230,7 @@ private fun SheetHeader(a: Aircraft, route: Route?, photo: Photo?, thumbAlpha: F
 }
 
 @Composable
-private fun SheetBody(a: Aircraft, route: Route?, photo: Photo?) {
+private fun SheetBody(a: Aircraft, route: Route?, photo: Photo?, onShowHistory: () -> Unit) {
     val r = a.raw
     fun n(k: String) = r.num(k)
     fun s(k: String) = r.str(k)
@@ -251,6 +253,13 @@ private fun SheetBody(a: Aircraft, route: Route?, photo: Photo?) {
     )
 
     route?.takeIf { it.airports.size >= 2 }?.let { RouteBox(it) }
+
+    if (!a.hex.startsWith("~")) {
+        FilledTonalButton(onClick = onShowHistory, modifier = Modifier.fillMaxWidth()) {
+            Icon(painterResource(AppIcons.History), null, Modifier.size(18.dp))
+            Text("Past flights", Modifier.padding(start = 8.dp))
+        }
+    }
 
     Section("Position", initiallyOpen = true) {
         TileGrid(
