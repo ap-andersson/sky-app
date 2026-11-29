@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -93,20 +92,12 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
             // The map fills the whole screen; overlays keep clear of the floating bar.
             Tab.MAP -> MapScreen(
                 vm = mapVm,
-                onOpenSettings = { showSettings = true },
                 bottomInset = barSpace,
             )
             // Placeholders until each phase lands. They prove the network path works.
             Tab.RADIO, Tab.HISTORY -> Scaffold(
                 topBar = {
-                    TopAppBar(
-                        title = { Text(tab.label) },
-                        actions = {
-                            IconButton(onClick = { showSettings = true }) {
-                                Icon(Icons.Filled.Settings, contentDescription = "Settings")
-                            }
-                        },
-                    )
+                    TopAppBar(title = { Text(tab.label) })
                 },
                 contentWindowInsets = WindowInsets.statusBars,
             ) { padding ->
@@ -123,10 +114,11 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
             }
         }
 
+        // Tabs, plus Settings as the last item (it opens a screen rather than switching tab).
         FloatingNavBar(
-            items = Tab.entries.map { NavItem(it.label, it.icon) },
+            items = Tab.entries.map { NavItem(it.label, it.icon) } + NavItem("Settings", Icons.Filled.Settings),
             selectedIndex = tab.ordinal,
-            onSelect = { tab = Tab.entries[it] },
+            onSelect = { i -> if (i < Tab.entries.size) tab = Tab.entries[i] else showSettings = true },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()

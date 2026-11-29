@@ -8,11 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +52,6 @@ import se.andynet.skyapp.ui.theme.isDark
 @Composable
 fun MapScreen(
     vm: MapViewModel,
-    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     /** Space at the bottom covered by floating UI (the nav bar); overlays stay above it. */
     bottomInset: Dp = 0.dp,
@@ -162,7 +157,7 @@ fun MapScreen(
         val margin = with(density) { 8.dp.roundToPx() }
         val bottom = with(density) { bottomInset.roundToPx() }
         m.uiSettings.setAttributionMargins(margin, 0, 0, bottom)
-        m.uiSettings.setCompassMargins(0, topInsetPx + with(density) { 64.dp.roundToPx() }, margin, 0)
+        m.uiSettings.setCompassMargins(0, topInsetPx + margin, margin, 0)
     }
 
     LaunchedEffect(style, settings.iconScale) { style?.let { applySettings(it, settings) } }
@@ -192,16 +187,11 @@ fun MapScreen(
     Box(modifier.fillMaxSize()) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
 
-        StatusPill(
+        ConnectionWarning(
             lastSuccessMs = state.lastSuccessMs,
             error = state.error,
-            count = state.aircraft.size,
-            modifier = Modifier.align(Alignment.TopStart).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
+            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
         )
-        SmallFloatingActionButton(
-            onClick = onOpenSettings,
-            modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
-        ) { Icon(Icons.Filled.Settings, contentDescription = "Settings") }
 
         if (selected != null) {
             if (expanded) {
@@ -224,29 +214,28 @@ fun MapScreen(
     }
 }
 
-/** "123 aircraft", or a warning when updates have stopped. */
+/** Shown only when something is wrong: the server can't be reached, or updates have stopped. */
 @Composable
-private fun StatusPill(lastSuccessMs: Long, error: String?, count: Int, modifier: Modifier = Modifier) {
+private fun ConnectionWarning(lastSuccessMs: Long, error: String?, modifier: Modifier = Modifier) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
-    val ageS = if (lastSuccessMs == 0L) null else (now - lastSuccessMs) / 1000
-    val (text, warn) = when {
-        lastSuccessMs == 0L && error != null -> "Can't reach server · retrying" to true
-        lastSuccessMs == 0L -> "Loading…" to false
-        ageS != null && ageS >= 5 -> "No update for ${ageS}s · retrying" to true
-        else -> "$count aircraft" to false
+    val ageS = (now - lastSuccessMs) / 1000
+    val text = when {
+        lastSuccessMs == 0L && error != null -> "Can't reach server · retrying"
+        lastSuccessMs != 0L && ageS >= 5 -> "No update for ${ageS}s · retrying"
+        else -> return
     }
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.small,
-        color = if (warn) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        color = MaterialTheme.colorScheme.errorContainer,
         tonalElevation = 2.dp,
     ) {
         Text(
             text,
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            color = if (warn) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+            color = MaterialTheme.colorScheme.onErrorContainer,
         )
     }
 }

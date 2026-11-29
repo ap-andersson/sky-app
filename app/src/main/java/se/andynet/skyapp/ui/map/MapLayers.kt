@@ -36,7 +36,7 @@ import org.maplibre.android.style.layers.PropertyFactory.textFont
 import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
 import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
 import org.maplibre.android.style.layers.PropertyFactory.textOffset
-import org.maplibre.android.style.layers.PropertyFactory.textOptional
+import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.textSize
 import org.maplibre.android.style.layers.SymbolLayer
 import org.maplibre.android.style.sources.GeoJsonSource
@@ -130,8 +130,10 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             textHaloWidth(1.5f),
             textAnchor(Property.TEXT_ANCHOR_TOP),
             textOffset(arrayOf(0f, 1.3f * settings.iconScale)),
-            textOptional(true),
-            textAllowOverlap(false),
+            // Always draw every label. With collision detection on, labels were hidden and shown
+            // again on every once-a-second update, which looked like blinking.
+            textAllowOverlap(true),
+            textIgnorePlacement(true),
         ).also { it.minZoom = MapIds.LABEL_MIN_ZOOM }
     )
 }
