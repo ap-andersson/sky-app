@@ -42,7 +42,7 @@ object Defaults {
     const val MAX_TRAIL_SECONDS = 300
     const val TRAIL_STEP_SECONDS = 30
     /** Heading line lengths to choose from, in minutes (0 = off). PLAN.md D29. */
-    val HEADING_LINE_MINUTES = listOf(0, 5, 10, 20, 30, 40, 50, 60)
+    val HEADING_LINE_MINUTES = listOf(0, 1, 2, 5, 10, 15, 20, 30)
     val LABEL_FIELDS = LabelPreset.STANDARD.fields
 }
 

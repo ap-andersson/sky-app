@@ -265,7 +265,7 @@ fun featureCollection(list: List<Feature>): FeatureCollection = FeatureCollectio
 
 /**
  * Where a plane gets along its current track at its current ground speed, as a great-circle
- * line sampled every minute, plus a tick every 10 minutes (PLAN.md D29).
+ * line sampled every minute, plus ticks along it (PLAN.md D29).
  */
 fun headingFeatures(
     lat: Double, lon: Double, trackDeg: Double, gsKt: Double, minutes: Int, color: String,
@@ -275,8 +275,10 @@ fun headingFeatures(
     val metresPerMin = gsKt * 1852.0 / 60.0
     val pts = (0..minutes).map { m -> destination(lat, lon, trackDeg, metresPerMin * m) }
     lines += Feature.fromGeometry(LineString.fromLngLats(pts)).apply { addStringProperty("color", color) }
-    for (m in 10..minutes step 10) ticks += Feature.fromGeometry(pts[m]).apply { addStringProperty("color", color) }
-    if (minutes % 10 != 0) ticks += Feature.fromGeometry(pts.last()).apply { addStringProperty("color", color) }
+    // Ticks every minute on short lines, every 5 min up to 15 min, else every 10 min; and one at the end.
+    val step = when { minutes <= 5 -> 1; minutes <= 15 -> 5; else -> 10 }
+    val at = ((step..minutes step step) + minutes).toSortedSet()
+    for (m in at) ticks += Feature.fromGeometry(pts[m]).apply { addStringProperty("color", color) }
 }
 
 /** Great-circle destination from a start point, bearing (degrees) and distance (metres). */
