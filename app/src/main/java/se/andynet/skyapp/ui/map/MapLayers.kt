@@ -72,8 +72,10 @@ object MapIds {
     const val LYR_SELECTED_TRAIL = "selected-trail"
     const val LYR_RECEIVER = "receiver"
     const val LYR_SELECTED_OUTLINE = "selected-outline"
+    const val LYR_AIRCRAFT_BORDER = "aircraft-border"
     const val IMG_PLANE = "plane"
     const val IMG_PLANE_OUTLINE = "plane-outline"
+    const val IMG_PLANE_BORDER = "plane-border"
 
     /** Labels show from this zoom up, so a zoomed-out map isn't covered in text. */
     const val LABEL_MIN_ZOOM = 5f
@@ -83,7 +85,8 @@ object MapIds {
 fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSettings) {
     val plane = planeBitmap(context)
     style.addImage(MapIds.IMG_PLANE, plane, true) // SDF: tinted per aircraft
-    style.addImage(MapIds.IMG_PLANE_OUTLINE, outlineBitmap(context, plane), true)
+    style.addImage(MapIds.IMG_PLANE_OUTLINE, outlineBitmap(context, plane, OUTLINE_DP), true)
+    style.addImage(MapIds.IMG_PLANE_BORDER, outlineBitmap(context, plane, BORDER_DP), true)
 
     style.addSource(GeoJsonSource(MapIds.SRC_TRAILS))
     style.addSource(GeoJsonSource(MapIds.SRC_SELECTED_TRAIL))
@@ -123,6 +126,19 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             iconColor(if (dark) "#FFFFFF" else "#000000"),
         ).withFilter(eq(get("selected"), literal(true)))
     )
+    // Thin dark border around every plane, so light colours (yellow, cyan) stay visible on the
+    // light map. Same fattened-plane trick as the selection outline, just thinner.
+    style.addLayer(
+        SymbolLayer(MapIds.LYR_AIRCRAFT_BORDER, MapIds.SRC_AIRCRAFT).withProperties(
+            iconImage(MapIds.IMG_PLANE_BORDER),
+            iconRotate(get("track")),
+            iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
+            iconAllowOverlap(true),
+            iconIgnorePlacement(true),
+            iconSize(settings.iconScale * BASE_ICON_SIZE),
+            iconColor(if (dark) "rgba(0,0,0,0.9)" else "rgba(22,26,34,0.85)"),
+        )
+    )
     style.addLayer(
         SymbolLayer(MapIds.LYR_AIRCRAFT, MapIds.SRC_AIRCRAFT).withProperties(
             iconImage(MapIds.IMG_PLANE),
@@ -158,6 +174,7 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
 fun applySettings(style: Style, settings: AppSettings) {
     style.getLayer(MapIds.LYR_AIRCRAFT)?.setProperties(iconSize(settings.iconScale * BASE_ICON_SIZE))
     style.getLayer(MapIds.LYR_SELECTED_OUTLINE)?.setProperties(iconSize(settings.iconScale * BASE_ICON_SIZE))
+    style.getLayer(MapIds.LYR_AIRCRAFT_BORDER)?.setProperties(iconSize(settings.iconScale * BASE_ICON_SIZE))
     style.getLayer(MapIds.LYR_LABELS)?.setProperties(textOffset(labelOffset(settings.iconScale)))
 }
 
@@ -177,12 +194,12 @@ private fun planeBitmap(context: Context): Bitmap {
 
 /**
  * The plane grown by a few pixels in every direction (drawn 16 times around a circle).
- * The bitmap is shown at half size, so [OUTLINE_DP] * 2 here gives OUTLINE_DP on screen.
+ * The bitmap is shown at half size, so [widthDp] * 2 here gives widthDp on screen.
  */
-private fun outlineBitmap(context: Context, plane: Bitmap): Bitmap {
+private fun outlineBitmap(context: Context, plane: Bitmap, widthDp: Float): Bitmap {
     val out = Bitmap.createBitmap(plane.width, plane.height, Bitmap.Config.ARGB_8888)
     val c = Canvas(out)
-    val r = context.resources.displayMetrics.density * OUTLINE_DP * 2
+    val r = context.resources.displayMetrics.density * widthDp * 2
     for (i in 0 until 16) {
         val a = 2 * Math.PI * i / 16
         c.drawBitmap(plane, (cos(a) * r).toFloat(), (sin(a) * r).toFloat(), null)
@@ -191,6 +208,8 @@ private fun outlineBitmap(context: Context, plane: Bitmap): Bitmap {
 }
 
 private const val OUTLINE_DP = 1.5f
+/** The thin border on every plane. */
+private const val BORDER_DP = 0.6f
 
 /**
  * Splits a trail into runs of the same colour. Altitudes are bucketed to 500 ft so a
