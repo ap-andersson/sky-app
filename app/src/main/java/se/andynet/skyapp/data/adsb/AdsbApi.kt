@@ -8,6 +8,8 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import se.andynet.skyapp.data.Http
 
 /** The parts of tar1090's receiver.json the app uses. */
@@ -87,6 +89,54 @@ class AdsbApi(private val baseUrl: () -> String) {
             val altEl = a.getOrNull(3) as? JsonPrimitive
             val ground = altEl?.isString == true && altEl.content == "ground"
             TrailPoint(lat, lon, if (ground) null else altEl?.doubleOrNull?.toInt(), ground, base + dt)
+        }
+    }
+}
+
+/** A history chunk file and the time (epoch seconds) of its newest snapshot, if known. */
+data class ChunkRef(val name: String, val endT: Double?)
+
+/**
+ * Reads tar1090's rolling history in `chunks/` (what tar1090 uses to draw trails at startup).
+ * `chunks.json` lists `chunk_<endMillis>.gz` files of ~7.5 min each, oldest first, plus
+ * `current_large.gz` and `current_small.gz` for the newest minutes. Each file holds snapshots
+ * taken every few seconds: `{"files": [{"now": t, "aircraft": [[hex, alt, gs, track, lat, lon,
+ * seen_pos, type, flight, messages], ...]}, ...]}`. The server sends them with
+ * `Content-Encoding: gzip`, which OkHttp unpacks for us.
+ */
+class ChunkHistory(private val baseUrl: () -> String) {
+
+    suspend fun index(): List<ChunkRef> {
+        val o = Http.json.parseToJsonElement(Http.getText("${baseUrl()}/chunks/chunks.json")).jsonObject
+        return o["chunks"]?.jsonArray.orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }.map { name ->
+            val ms = Regex("""chunk_(\d+)\.gz""").matchEntire(name)?.groupValues?.get(1)?.toLongOrNull()
+            ChunkRef(name, ms?.let { it / 1000.0 })
+        }
+    }
+
+    /** Positions per hex from one chunk, limited to times within [fromT, toT). */
+    suspend fun points(name: String, fromT: Double, toT: Double): Map<String, List<TrailPoint>> {
+        val text = Http.getText("${baseUrl()}/chunks/$name")
+        return withContext(Dispatchers.Default) {
+            val out = HashMap<String, MutableList<TrailPoint>>()
+            val files = Http.json.parseToJsonElement(text).jsonObject["files"]?.jsonArray.orEmpty()
+            for (f in files) {
+                val snap = f as? JsonObject ?: continue
+                val now = snap.num("now") ?: continue
+                for (e in snap["aircraft"]?.jsonArray.orEmpty()) {
+                    val a = e as? JsonArray ?: continue
+                    val hex = (a.getOrNull(0) as? JsonPrimitive)?.content ?: continue
+                    val lat = a.getOrNull(4).num() ?: continue
+                    val lon = a.getOrNull(5).num() ?: continue
+                    val t = now - (a.getOrNull(6).num() ?: 0.0)
+                    if (t < fromT || t >= toT) continue
+                    val altEl = a.getOrNull(1) as? JsonPrimitive
+                    val ground = altEl?.isString == true && altEl.content == "ground"
+                    out.getOrPut(hex) { ArrayList() } +=
+                        TrailPoint(lat, lon, if (ground) null else altEl?.doubleOrNull?.toInt(), ground, t)
+                }
+            }
+            out
         }
     }
 }

@@ -37,7 +37,8 @@ object Defaults {
     const val HISTORY_URL = "https://skyhistory.eu"
     const val ICON_SCALE = 1.0f
     const val TRAIL_SECONDS = 90
-    const val MAX_TRAIL_SECONDS = 1200
+    const val MAX_TRAIL_SECONDS = 300
+    const val TRAIL_STEP_SECONDS = 30
     val LABEL_FIELDS = LabelPreset.STANDARD.fields
 }
 
@@ -73,7 +74,11 @@ class SettingsRepository(private val context: Context) {
         airbandUrl = this[Keys.AIRBAND_URL] ?: Defaults.AIRBAND_URL,
         historyUrl = this[Keys.HISTORY_URL] ?: Defaults.HISTORY_URL,
         iconScale = this[Keys.ICON_SCALE] ?: Defaults.ICON_SCALE,
-        trailSeconds = this[Keys.TRAIL_SECONDS] ?: Defaults.TRAIL_SECONDS,
+        trailSeconds = (this[Keys.TRAIL_SECONDS] ?: Defaults.TRAIL_SECONDS).let { v ->
+            // Fixed steps (PLAN.md D18); older saved values are snapped onto them.
+            val step = Defaults.TRAIL_STEP_SECONDS
+            ((v + step / 2) / step * step).coerceIn(0, Defaults.MAX_TRAIL_SECONDS)
+        },
         labelFields = this[Keys.LABEL_FIELDS]?.let { s ->
             s.split(',').mapNotNull { n -> LabelField.entries.firstOrNull { it.name == n } }.toSet()
         } ?: Defaults.LABEL_FIELDS,

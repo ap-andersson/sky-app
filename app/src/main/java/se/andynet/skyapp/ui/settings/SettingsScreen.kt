@@ -104,15 +104,16 @@ private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
         onValueChangeFinished = { scope.launch { repo.setIconScale(scale) } },
     )
 
-    var trail by remember(settings.trailSeconds) { mutableFloatStateOf(settings.trailSeconds.toFloat()) }
-    val trailInt = (trail / 15).roundToInt() * 15
-    Text(
-        "Trails: " + if (trailInt == 0) "off" else "last ${trailInt}s" + if (trailInt >= 120) " (${trailInt / 60} min)" else "",
-        style = MaterialTheme.typography.bodyMedium,
-    )
+    // Fixed steps: off, then every 30 s up to 5 min.
+    val step = Defaults.TRAIL_STEP_SECONDS
+    val stepCount = Defaults.MAX_TRAIL_SECONDS / step
+    var trailStep by remember(settings.trailSeconds) { mutableFloatStateOf((settings.trailSeconds / step).toFloat()) }
+    val trailSecs = trailStep.roundToInt() * step
+    Text("Trails: ${formatTrail(trailSecs)}", style = MaterialTheme.typography.bodyMedium)
     Slider(
-        value = trail, onValueChange = { trail = it }, valueRange = 0f..Defaults.MAX_TRAIL_SECONDS.toFloat(),
-        onValueChangeFinished = { scope.launch { repo.setTrailSeconds(trailInt) } },
+        value = trailStep, onValueChange = { trailStep = it.roundToInt().toFloat() },
+        valueRange = 0f..stepCount.toFloat(), steps = stepCount - 1,
+        onValueChangeFinished = { scope.launch { repo.setTrailSeconds(trailSecs) } },
     )
 
     Text("Labels", style = MaterialTheme.typography.bodyMedium)
@@ -143,6 +144,13 @@ private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
         "Labels show when zoomed in. The selected aircraft always shows its full recent track.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+private fun formatTrail(secs: Int): String = when {
+    secs == 0 -> "off"
+    secs < 60 -> "last $secs s"
+    secs % 60 == 0 -> "last ${secs / 60} min"
+    else -> "last ${secs / 60} min ${secs % 60} s"
 }
 
 /** Edits locally; saves when the keyboard's Done is pressed or focus leaves via Save. */

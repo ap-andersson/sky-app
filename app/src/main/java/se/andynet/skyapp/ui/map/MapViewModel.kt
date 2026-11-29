@@ -12,7 +12,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import se.andynet.skyapp.data.adsb.ChunkHistory
 import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.data.SettingsRepository
 import se.andynet.skyapp.data.adsb.AdsbApi
@@ -51,8 +59,28 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
     /** Last camera, so the map comes back where it was after switching tabs. */
     var camera: CameraState? = null
 
+    private val history = ChunkHistory { settings.value.adsbUrl }
+
     private val trails = HashMap<String, ArrayDeque<TrailPoint>>()
     private var traceJob: Job? = null
+
+    /** Server time of the last successful poll. */
+    private var lastPollT: Double? = null
+    /** Trails are complete from this time on (live polls plus filled-in history). */
+    private var coveredFrom: Double? = null
+    /** Backfills run one at a time, in order. */
+    private val backfillLock = Mutex()
+
+    init {
+        // A longer trail setting needs older history than we have.
+        viewModelScope.launch {
+            settings.map { it.trailSeconds }.distinctUntilChanged().collect { secs ->
+                val now = lastPollT ?: return@collect
+                val from = coveredFrom ?: return@collect
+                if (secs > 0 && now - secs < from) backfill(now - secs, from)
+            }
+        }
+    }
 
     /** Polls while the caller's coroutine is active (the map screen runs it while STARTED). */
     suspend fun runPolling() {
@@ -79,6 +107,17 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
     }
 
     private fun applyPoll(now: Double, list: List<Aircraft>) {
+        // First poll: fill the trail window from history. After a gap (app was in the
+        // background, network trouble): fill just the gap. Live points keep coming meanwhile.
+        val prev = lastPollT
+        lastPollT = now
+        val keep = settings.value.trailSeconds
+        when {
+            prev == null && keep > 0 -> backfill(now - keep, now)
+            prev == null -> coveredFrom = now
+            now - prev > GAP_S && keep > 0 -> backfill(maxOf(prev, now - keep), now)
+        }
+
         val visible = list.filter { it.hasPosition && (it.seenPos ?: 0.0) < MAX_POSITION_AGE_S }
         val keepSeconds = settings.value.trailSeconds
         val selectedHex = _state.value.selectedHex
@@ -106,13 +145,65 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
         _state.update { s ->
             s.copy(
                 aircraft = visible,
-                trails = if (keepSeconds > 0) trails.mapValues { (_, q) -> q.toList() } else emptyMap(),
+                trails = trailSnapshot(keepSeconds),
                 selectedTrail = selectedTrail,
                 lastSuccessMs = System.currentTimeMillis(),
                 error = null,
                 totalAircraft = list.size,
             )
         }
+    }
+
+    private fun trailSnapshot(keepSeconds: Int) =
+        if (keepSeconds > 0) trails.mapValues { (_, q) -> q.toList() } else emptyMap()
+
+    /**
+     * Fills trails between [fromT] and [toT] from tar1090's history chunks (PLAN.md D18),
+     * only for aircraft on the map right now. Runs in the background; failures just leave
+     * the trails as they were.
+     */
+    private fun backfill(fromT: Double, toT: Double) {
+        viewModelScope.launch {
+            backfillLock.withLock {
+                try {
+                    val refs = history.index()
+                        // Named chunks end at endT; current_* hold the newest minutes.
+                        .filter { it.endT == null || it.endT >= fromT }
+                    val parts = coroutineScope {
+                        refs.map { r -> async { history.points(r.name, fromT, toT) } }.awaitAll()
+                    }
+                    mergeHistory(parts)
+                    coveredFrom = minOf(coveredFrom ?: fromT, fromT)
+                    Log.i(TAG, "backfilled ${toT - fromT}s from ${refs.size} chunks")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "backfill failed", e)
+                    if (coveredFrom == null) coveredFrom = toT
+                }
+            }
+        }
+    }
+
+    private fun mergeHistory(parts: List<Map<String, List<TrailPoint>>>) {
+        val onMap = _state.value.aircraft.mapTo(HashSet()) { it.hex }
+        val byHex = HashMap<String, MutableList<TrailPoint>>()
+        for (part in parts) for ((hex, pts) in part) if (hex in onMap) byHex.getOrPut(hex) { ArrayList() } += pts
+        for ((hex, pts) in byHex) {
+            val merged = (trails[hex].orEmpty() + pts).sortedBy { it.t }
+            // Drop near-duplicates: the same position, or two points within half a second.
+            val q = ArrayDeque<TrailPoint>(merged.size)
+            for (p in merged) {
+                val last = q.lastOrNull()
+                if (last != null && (p.t - last.t < 0.5 || (last.lat == p.lat && last.lon == p.lon))) continue
+                q.addLast(p)
+            }
+            trails[hex] = q
+        }
+        val keep = settings.value.trailSeconds
+        val cutoff = (lastPollT ?: return) - keep
+        trails.values.forEach { q -> while (q.isNotEmpty() && q.first().t < cutoff) q.removeFirst() }
+        _state.update { it.copy(trails = trailSnapshot(keep)) }
     }
 
     fun select(hex: String?) {
@@ -138,5 +229,7 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
         private const val TAG = "MapViewModel"
         /** Hide aircraft whose last position is older than this. */
         const val MAX_POSITION_AGE_S = 60.0
+        /** A pause between polls longer than this is filled from history. */
+        const val GAP_S = 15.0
     }
 }

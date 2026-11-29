@@ -286,7 +286,12 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
         }
     }
     val trails = ArrayList<Feature>()
-    if (se.trailSeconds > 0) st.trails.forEach { (hex, pts) -> if (hex != st.selectedHex) trailFeatures(pts, trails) }
+    // Only trails of aircraft on the map: one that has left (or whose position went stale)
+    // loses its trail at once instead of leaving a line without a plane.
+    val onMap = st.aircraft.mapTo(HashSet()) { it.hex }
+    if (se.trailSeconds > 0) st.trails.forEach { (hex, pts) ->
+        if (hex != st.selectedHex && hex in onMap) trailFeatures(pts, trails)
+    }
     val selectedTrail = ArrayList<Feature>()
     trailFeatures(st.selectedTrail, selectedTrail)
     val receiver = st.receiver?.let { r ->
