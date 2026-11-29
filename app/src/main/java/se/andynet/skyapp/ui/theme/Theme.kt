@@ -16,8 +16,7 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
 }
 
 /*
- * Colours from sky-history's frontend (sky-history/frontend/src/style.css, :root and
- * [data-theme="light"]), so the apps look like one family (PLAN.md D26). Fixed palettes: no
+ * Colours from sky-history's frontend (sky-history/frontend/src/style.css, :root), so the apps look like one family (PLAN.md D26). Fixed palettes: no
  * Material You, so the app looks the same whatever the wallpaper is.
  *
  * Mapping: --bg → background/surface, --surface → rows/cards (surfaceContainer*),
@@ -58,31 +57,37 @@ private val DarkScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFDE2E2),
 )
 
+/**
+ * Light is derived from the dark palette (same slate hue ~225°, the same low ~12–16 %
+ * saturation), just lighter. Only the accent is sky-history's light one (#2563EB). Selected
+ * things are a neutral slate rather than a saturated pale blue.
+ */
 private val LightScheme = lightColorScheme(
     primary = Color(0xFF2563EB),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDBE6FD),
-    onPrimaryContainer = Color(0xFF0B2A6B),
+    primaryContainer = Color(0xFFD9DEEA),
+    onPrimaryContainer = Color(0xFF14213D),
     secondary = Color(0xFF5B6072),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDCE7FD),
+    secondaryContainer = Color(0xFFD3D6DF),
     onSecondaryContainer = Color(0xFF161A22),
     tertiary = Color(0xFF047857),
     onTertiary = Color(0xFFFFFFFF),
-    background = Color(0xFFEEF1F6),
+    background = Color(0xFFEBECF0),
     onBackground = Color(0xFF161A22),
-    surface = Color(0xFFEEF1F6),
+    surface = Color(0xFFEBECF0),
     onSurface = Color(0xFF161A22),
-    surfaceVariant = Color(0xFFE3E7EF),
+    // Must differ from the card colour (see the dark scheme).
+    surfaceVariant = Color(0xFFE1E3E9),
     onSurfaceVariant = Color(0xFF5B6072),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF7F8FB),
+    surfaceContainerLow = Color(0xFFF5F6F8),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFFE3E7EF),
+    surfaceContainerHighest = Color(0xFFDFE1E7),
     surfaceTint = Color.Transparent,
-    outline = Color(0xFFA9AFBD),
-    outlineVariant = Color(0xFFD7DBE4),
+    outline = Color(0xFFA3A8B4),
+    outlineVariant = Color(0xFFD1D4DB),
     error = Color(0xFFB91C1C),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFDE2E2),
