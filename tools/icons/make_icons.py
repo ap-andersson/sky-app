@@ -191,16 +191,20 @@ ICONS["drone"] = " ".join([
     rect(27, 25, 37, 39, 2.5),
 ])
 
-# Fast military jet: pointed nose, swept wings set far back, twin tail.
+# Military jet: the SAAB JAS 39 Gripen (built in Linköping): close-coupled canards right in front of a cranked
+# delta wing, side intakes, single engine. Drawn from the general planform, not from a drawing.
 ICONS["fighter"] = " ".join([
     mirror_outline([
-        (32, 2), (33.2, 6), (34, 12),
-        (35, 24),
-        (37, 28),
-        (55, 43), (55.5, 46.5), (37.2, 44),
-        (37.2, 49),
-        (46, 57), (46, 60), (36, 59),
-        (35, 61.5), (32, 61.5),
+        (32, 2), (32.9, 5), (33.6, 9), (34.2, 14),          # long pointed nose
+        (35.2, 17),                                          # canopy/intake shoulder
+        (36.4, 19.5),                                        # intake
+        (45.5, 27.2), (45.8, 29.4), (36.6, 27.6),            # canard (small delta)
+        (36.6, 31.8),                                        # notch, then wing root
+
+        (49, 42.5),                                          # inner leading edge
+        (55.8, 50.5), (56.4, 50.5), (56.4, 54),              # crank, wingtip rail
+        (37.5, 54),                                          # straight trailing edge
+        (36.2, 56.5), (34.6, 60.5), (32, 60.8),              # engine nozzle
     ]),
 ])
 
@@ -223,7 +227,7 @@ LABELS = {
     "glider": "Glider",
     "balloon": "Balloon",
     "drone": "Drone",
-    "fighter": "Military jet",
+    "fighter": "Military jet (SAAB Gripen)",
     "generic": "Generic (current)",
 }
 
