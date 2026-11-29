@@ -1,7 +1,10 @@
 package se.andynet.skyapp.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -9,11 +12,33 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode { AUTO, LIGHT, DARK }
 
+/** Fields that can be shown in an aircraft's map label, in display order. */
+enum class LabelField(val title: String) {
+    CALLSIGN("Callsign"),
+    REGISTRATION("Registration"),
+    TYPE("Type"),
+    ALTITUDE("Altitude"),
+    SPEED("Speed"),
+    VERTICAL_RATE("Vertical rate"),
+    SQUAWK("Squawk"),
+}
+
+enum class LabelPreset(val title: String, val fields: Set<LabelField>) {
+    NONE("None", emptySet()),
+    MINIMAL("Minimal", setOf(LabelField.CALLSIGN)),
+    STANDARD("Standard", setOf(LabelField.CALLSIGN, LabelField.ALTITUDE)),
+    DETAILED("Detailed", setOf(LabelField.CALLSIGN, LabelField.TYPE, LabelField.ALTITUDE, LabelField.SPEED)),
+}
+
 /** Base URLs default to the public hosts (PLAN.md D3). */
 object Defaults {
     const val ADSB_URL = "https://adsb.andynet.se"
     const val AIRBAND_URL = "https://airband.andynet.se"
     const val HISTORY_URL = "https://skyhistory.eu"
+    const val ICON_SCALE = 1.0f
+    const val TRAIL_SECONDS = 90
+    const val MAX_TRAIL_SECONDS = 1200
+    val LABEL_FIELDS = LabelPreset.STANDARD.fields
 }
 
 data class AppSettings(
@@ -21,6 +46,10 @@ data class AppSettings(
     val adsbUrl: String = Defaults.ADSB_URL,
     val airbandUrl: String = Defaults.AIRBAND_URL,
     val historyUrl: String = Defaults.HISTORY_URL,
+    val iconScale: Float = Defaults.ICON_SCALE,
+    /** Trail length in seconds. 0 hides trails (the selected aircraft still shows its track). */
+    val trailSeconds: Int = Defaults.TRAIL_SECONDS,
+    val labelFields: Set<LabelField> = Defaults.LABEL_FIELDS,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -31,25 +60,40 @@ class SettingsRepository(private val context: Context) {
         val ADSB_URL = stringPreferencesKey("adsb_url")
         val AIRBAND_URL = stringPreferencesKey("airband_url")
         val HISTORY_URL = stringPreferencesKey("history_url")
+        val ICON_SCALE = floatPreferencesKey("icon_scale")
+        val TRAIL_SECONDS = intPreferencesKey("trail_seconds")
+        val LABEL_FIELDS = stringPreferencesKey("label_fields")
     }
 
-    val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
-        AppSettings(
-            theme = p[Keys.THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
-                ?: ThemeMode.AUTO,
-            adsbUrl = p[Keys.ADSB_URL] ?: Defaults.ADSB_URL,
-            airbandUrl = p[Keys.AIRBAND_URL] ?: Defaults.AIRBAND_URL,
-            historyUrl = p[Keys.HISTORY_URL] ?: Defaults.HISTORY_URL,
-        )
-    }
+    val settings: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
+
+    private fun Preferences.toSettings() = AppSettings(
+        theme = this[Keys.THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() } ?: ThemeMode.AUTO,
+        adsbUrl = this[Keys.ADSB_URL] ?: Defaults.ADSB_URL,
+        airbandUrl = this[Keys.AIRBAND_URL] ?: Defaults.AIRBAND_URL,
+        historyUrl = this[Keys.HISTORY_URL] ?: Defaults.HISTORY_URL,
+        iconScale = this[Keys.ICON_SCALE] ?: Defaults.ICON_SCALE,
+        trailSeconds = this[Keys.TRAIL_SECONDS] ?: Defaults.TRAIL_SECONDS,
+        labelFields = this[Keys.LABEL_FIELDS]?.let { s ->
+            s.split(',').mapNotNull { n -> LabelField.entries.firstOrNull { it.name == n } }.toSet()
+        } ?: Defaults.LABEL_FIELDS,
+    )
 
     suspend fun setTheme(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME] = mode.name }
 
-    suspend fun setAdsbUrl(url: String) = context.dataStore.edit { it[Keys.ADSB_URL] = url.trim().trimEnd('/') }
-    suspend fun setAirbandUrl(url: String) = context.dataStore.edit { it[Keys.AIRBAND_URL] = url.trim().trimEnd('/') }
-    suspend fun setHistoryUrl(url: String) = context.dataStore.edit { it[Keys.HISTORY_URL] = url.trim().trimEnd('/') }
+    suspend fun setAdsbUrl(url: String) = context.dataStore.edit { it[Keys.ADSB_URL] = url.cleanUrl() }
+    suspend fun setAirbandUrl(url: String) = context.dataStore.edit { it[Keys.AIRBAND_URL] = url.cleanUrl() }
+    suspend fun setHistoryUrl(url: String) = context.dataStore.edit { it[Keys.HISTORY_URL] = url.cleanUrl() }
 
     suspend fun resetUrls() = context.dataStore.edit {
         it.remove(Keys.ADSB_URL); it.remove(Keys.AIRBAND_URL); it.remove(Keys.HISTORY_URL)
     }
+
+    suspend fun setIconScale(scale: Float) = context.dataStore.edit { it[Keys.ICON_SCALE] = scale }
+    suspend fun setTrailSeconds(s: Int) = context.dataStore.edit { it[Keys.TRAIL_SECONDS] = s }
+    suspend fun setLabelFields(fields: Set<LabelField>) = context.dataStore.edit {
+        it[Keys.LABEL_FIELDS] = fields.joinToString(",") { f -> f.name }
+    }
+
+    private fun String.cleanUrl() = trim().trimEnd('/')
 }

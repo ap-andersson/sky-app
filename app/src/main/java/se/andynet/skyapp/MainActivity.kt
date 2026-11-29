@@ -28,6 +28,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
+import se.andynet.skyapp.ui.map.MapScreen
+import se.andynet.skyapp.ui.map.MapViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.ui.placeholder.ConnectionCheckScreen
@@ -72,9 +76,12 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
         return
     }
 
+    val app = LocalContext.current.applicationContext as SkyApp
+    val mapVm: MapViewModel = viewModel { MapViewModel(app.settings) }
+
     Scaffold(
         topBar = {
-            TopAppBar(
+            if (tab != Tab.MAP) TopAppBar(
                 title = { Text(tab.label) },
                 actions = {
                     IconButton(onClick = { showSettings = true }) {
@@ -99,10 +106,11 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
         val mod = Modifier.padding(padding)
         // Placeholders until each phase lands. They prove the network path works.
         when (tab) {
-            Tab.MAP -> ConnectionCheckScreen(
-                title = "Map — Phase 1",
-                url = "${settings.adsbUrl}/data/receiver.json",
-                modifier = mod,
+            // The map draws under the status bar; only keep clear of the bottom bar.
+            Tab.MAP -> MapScreen(
+                vm = mapVm,
+                onOpenSettings = { showSettings = true },
+                modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
             )
             Tab.RADIO -> ConnectionCheckScreen(
                 title = "Radio — Phase 2",

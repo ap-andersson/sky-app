@@ -33,6 +33,17 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.mutableFloatStateOf
+import se.andynet.skyapp.data.Defaults
+import se.andynet.skyapp.data.LabelField
+import se.andynet.skyapp.data.LabelPreset
+import kotlin.math.roundToInt
 import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.data.SettingsRepository
 import se.andynet.skyapp.data.ThemeMode
@@ -68,6 +79,8 @@ fun SettingsScreen(settings: AppSettings, repo: SettingsRepository, onBack: () -
                 }
             }
 
+            MapSettings(settings, repo)
+
             Text("Servers", style = MaterialTheme.typography.titleMedium)
             UrlField("ADS-B (tar1090 / ultrafeeder)", settings.adsbUrl) { scope.launch { repo.setAdsbUrl(it) } }
             UrlField("Airband hub", settings.airbandUrl) { scope.launch { repo.setAirbandUrl(it) } }
@@ -75,6 +88,61 @@ fun SettingsScreen(settings: AppSettings, repo: SettingsRepository, onBack: () -
             TextButton(onClick = { scope.launch { repo.resetUrls() } }) { Text("Reset servers to defaults") }
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
+    val scope = rememberCoroutineScope()
+    Text("Map", style = MaterialTheme.typography.titleMedium)
+
+    // Sliders keep a local value while dragging and save when released.
+    var scale by remember(settings.iconScale) { mutableFloatStateOf(settings.iconScale) }
+    Text("Icon size: ${(scale * 100).roundToInt()} %", style = MaterialTheme.typography.bodyMedium)
+    Slider(
+        value = scale, onValueChange = { scale = it }, valueRange = 0.5f..2f, steps = 14,
+        onValueChangeFinished = { scope.launch { repo.setIconScale(scale) } },
+    )
+
+    var trail by remember(settings.trailSeconds) { mutableFloatStateOf(settings.trailSeconds.toFloat()) }
+    val trailInt = (trail / 15).roundToInt() * 15
+    Text(
+        "Trails: " + if (trailInt == 0) "off" else "last ${trailInt}s" + if (trailInt >= 120) " (${trailInt / 60} min)" else "",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Slider(
+        value = trail, onValueChange = { trail = it }, valueRange = 0f..Defaults.MAX_TRAIL_SECONDS.toFloat(),
+        onValueChangeFinished = { scope.launch { repo.setTrailSeconds(trailInt) } },
+    )
+
+    Text("Labels", style = MaterialTheme.typography.bodyMedium)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LabelPreset.entries.forEach { p ->
+            AssistChip(
+                onClick = { scope.launch { repo.setLabelFields(p.fields) } },
+                label = { Text(p.title) },
+                leadingIcon = if (settings.labelFields == p.fields) {
+                    { Icon(Icons.Filled.Check, null) }
+                } else null,
+            )
+        }
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LabelField.entries.forEach { f ->
+            FilterChip(
+                selected = f in settings.labelFields,
+                onClick = {
+                    val next = if (f in settings.labelFields) settings.labelFields - f else settings.labelFields + f
+                    scope.launch { repo.setLabelFields(next) }
+                },
+                label = { Text(f.title) },
+            )
+        }
+    }
+    Text(
+        "Labels show when zoomed in. The selected aircraft always shows its full recent track.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Edits locally; saves when the keyboard's Done is pressed or focus leaves via Save. */
