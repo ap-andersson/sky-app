@@ -353,6 +353,9 @@ private fun historyFeatures(st: MapUiState, h: HistoryTrack): MapFeatures {
     val plane = Feature.fromGeometry(Point.fromLngLat(last.lon, last.lat)).apply {
         addStringProperty("hex", "")
         addNumberProperty("track", bearing(prev.lat, prev.lon, last.lat, last.lon))
+        val cls = AircraftIcons.classify(h.typeCode, null).cls
+        addStringProperty("icon", iconId(cls))
+        addNumberProperty("size", cls.scale)
         addStringProperty("color", AltitudeColors.hex(last.alt, last.onGround))
         addStringProperty("label", h.title)
         addBooleanProperty("selected", true)
@@ -386,6 +389,9 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
         Feature.fromGeometry(Point.fromLngLat(a.lon!!, a.lat!!)).apply {
             addStringProperty("hex", a.hex)
             addNumberProperty("track", a.track ?: 0.0)
+            val cls = AircraftIcons.classify(a.typeCode, a.category).cls
+            addStringProperty("icon", iconId(cls))
+            addNumberProperty("size", cls.scale)
             addStringProperty("color", AltitudeColors.hex(a.altitude, a.onGround))
             addStringProperty("label", Fmt.label(a, se.labelFields, st.routeOf(a)))
             addBooleanProperty("selected", a.hex == st.selectedHex)

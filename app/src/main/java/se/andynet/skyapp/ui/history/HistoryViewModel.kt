@@ -27,7 +27,7 @@ import se.andynet.skyapp.data.photos.Planespotters
 import java.time.LocalDate
 
 /** A past flight's track to draw on the map (from our own receiver's globe_history). */
-data class HistoryTrack(val title: String, val subtitle: String, val points: List<TrailPoint>)
+data class HistoryTrack(val title: String, val subtitle: String, val points: List<TrailPoint>, val typeCode: String? = null)
 
 data class SearchState(
     val description: String = "",
@@ -225,6 +225,7 @@ class HistoryViewModel(private val settingsRepo: SettingsRepository) : ViewModel
             title = listOfNotNull(f.callsign, f.registration).joinToString(" · ").ifEmpty { f.icao.uppercase() },
             subtitle = HistoryFormat.dayAndTimes(f),
             points = pts,
+            typeCode = f.typeCode,
         )
     }
 

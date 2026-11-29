@@ -59,7 +59,7 @@ data class MapUiState(
     fun routeOf(a: Aircraft): Route? = RouteService.normalize(a.callsign)?.let { routes[it] }
 }
 
-class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
+class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
 
     val settings: StateFlow<AppSettings> =
         settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -79,6 +79,12 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
 
     private val trails = HashMap<String, ArrayDeque<TrailPoint>>()
     private var traceJob: Job? = null
+
+    /** Aircraft already checked against the icon table this session (each counted once). */
+    private val iconChecked = HashSet<String>()
+    /** Unknown types not yet saved: type → (desc, category, aircraft count). */
+    private val pendingUnknown = HashMap<String, Triple<String?, String?, Int>>()
+    private var lastUnknownFlushMs = 0L
 
     /** Server time of the last successful poll. */
     private var lastPollT: Double? = null
@@ -146,6 +152,8 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
         val selectedHex = _state.value.selectedHex
         var selectedTrail = _state.value.selectedTrail
 
+        collectUnknownTypes(visible)
+
         for (a in visible) {
             val p = TrailPoint(a.lat!!, a.lon!!, a.altitude, a.onGround, now - (a.seenPos ?: 0.0))
             val q = trails.getOrPut(a.hex) { ArrayDeque() }
@@ -174,6 +182,24 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
                 error = null,
                 totalAircraft = list.size,
             )
+        }
+    }
+
+    /** Notes types the icon table doesn't know (PLAN.md D33); saved at most every 30 s. */
+    private fun collectUnknownTypes(visible: List<Aircraft>) {
+        for (a in visible) {
+            if (!iconChecked.add(a.hex)) continue
+            val type = a.typeCode?.trim()?.uppercase()?.ifEmpty { null } ?: continue
+            if (AircraftIcons.classify(type, a.category).source == IconSource.TABLE) continue
+            val old = pendingUnknown[type]
+            pendingUnknown[type] = Triple(a.description, a.category, (old?.third ?: 0) + 1)
+        }
+        val now = System.currentTimeMillis()
+        if (pendingUnknown.isNotEmpty() && now - lastUnknownFlushMs > 30_000) {
+            val batch = HashMap(pendingUnknown)
+            pendingUnknown.clear()
+            lastUnknownFlushMs = now
+            viewModelScope.launch { settingsRepo.addUnknownTypes(batch) }
         }
     }
 

@@ -31,6 +31,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import se.andynet.skyapp.data.UnknownType
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Switch
 import androidx.compose.ui.Alignment
@@ -159,6 +173,8 @@ private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
             )
         }
     }
+    UnknownTypesRow(repo)
+
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Show ground vehicles and towers", style = MaterialTheme.typography.bodyMedium)
@@ -183,6 +199,63 @@ private fun formatTrail(secs: Int): String = when {
     secs < 60 -> "last $secs s"
     secs % 60 == 0 -> "last ${secs / 60} min"
     else -> "last ${secs / 60} min ${secs % 60} s"
+}
+
+/**
+ * Aircraft types the icon table didn't recognise (PLAN.md D33), with Copy (to paste into a
+ * chat so they can be added) and Clear.
+ */
+@Composable
+private fun UnknownTypesRow(repo: SettingsRepository) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val unknown by repo.unknownTypes.collectAsStateWithLifecycle(initialValue = emptyList())
+    var open by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = unknown.isNotEmpty()) { open = true }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Unrecognised aircraft types (${unknown.size})", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (unknown.isEmpty()) "Types that get a fallback icon are listed here"
+                else "Got a fallback icon. Tap to see, copy or clear.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (unknown.isNotEmpty()) Icon(painterResource(AppIcons.ChevronRight), null, Modifier.size(18.dp))
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text("Unrecognised types") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                    items(unknown, key = { it.type }) { u ->
+                        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text(u.type, fontFamily = FontFamily.Monospace, modifier = Modifier.width(64.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(u.desc ?: "—", style = MaterialTheme.typography.bodyMedium)
+                                Text(listOfNotNull(u.category, "${u.count}×").joinToString(" · "),
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cm = context.getSystemService(ClipboardManager::class.java)
+                    cm.setPrimaryClip(ClipData.newPlainText("Unrecognised aircraft types", UnknownType.asText(unknown)))
+                    open = false
+                }) { Text("Copy") }
+            },
+            dismissButton = {
+                TextButton(onClick = { scope.launch { repo.clearUnknownTypes() }; open = false }) { Text("Clear") }
+            },
+        )
+    }
 }
 
 /** Edits locally; saves when the keyboard's Done is pressed or focus leaves via Save. */

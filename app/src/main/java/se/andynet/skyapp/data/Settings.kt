@@ -75,6 +75,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_GROUND_OBJECTS = booleanPreferencesKey("show_ground_objects")
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val HEADING_LINE_MINUTES = intPreferencesKey("heading_line_minutes")
+        val UNKNOWN_TYPES = stringPreferencesKey("unknown_types")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -127,6 +128,26 @@ class SettingsRepository(private val context: Context) {
         val next = (listOf(search) + list.filter { it != search }).take(RecentSearch.MAX)
         p[Keys.RECENT_SEARCHES] = RecentSearch.encodeList(next)
     }
+
+    /** Types the icon table didn't know, most seen first (PLAN.md D33). */
+    val unknownTypes: Flow<List<UnknownType>> = context.dataStore.data.map { p ->
+        p[Keys.UNKNOWN_TYPES]?.let { UnknownType.decode(it) }.orEmpty()
+    }
+
+    /** Adds sightings: [seen] maps type → (desc, category, aircraft count). */
+    suspend fun addUnknownTypes(seen: Map<String, Triple<String?, String?, Int>>) = context.dataStore.edit { p ->
+        val now = System.currentTimeMillis()
+        val byType = p[Keys.UNKNOWN_TYPES]?.let { UnknownType.decode(it) }.orEmpty().associateBy { it.type }.toMutableMap()
+        for ((type, v) in seen) {
+            val old = byType[type]
+            byType[type] = UnknownType(type, v.first ?: old?.desc, v.second ?: old?.category, (old?.count ?: 0) + v.third, now)
+        }
+        val list = byType.values.sortedWith(compareByDescending<UnknownType> { it.count }.thenByDescending { it.lastSeenMs })
+            .take(UnknownType.MAX)
+        p[Keys.UNKNOWN_TYPES] = UnknownType.encode(list)
+    }
+
+    suspend fun clearUnknownTypes() = context.dataStore.edit { it.remove(Keys.UNKNOWN_TYPES) }
 
     suspend fun clearRecentSearches() = context.dataStore.edit { it.remove(Keys.RECENT_SEARCHES) }
 

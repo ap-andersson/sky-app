@@ -7,7 +7,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 import androidx.core.content.ContextCompat
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression.concat
 import org.maplibre.android.style.expressions.Expression.eq
+import org.maplibre.android.style.expressions.Expression.product
+import androidx.annotation.DrawableRes
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.literal
 import org.maplibre.android.style.expressions.Expression.toColor
@@ -48,7 +51,6 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
-import se.andynet.skyapp.R
 import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.data.adsb.TrailPoint
 
@@ -80,9 +82,6 @@ object MapIds {
     const val LYR_HEADING_TICKS = "heading-ticks"
     const val LYR_SELECTED_OUTLINE = "selected-outline"
     const val LYR_AIRCRAFT_BORDER = "aircraft-border"
-    const val IMG_PLANE = "plane"
-    const val IMG_PLANE_OUTLINE = "plane-outline"
-    const val IMG_PLANE_BORDER = "plane-border"
 
     /** Labels show from this zoom up, so a zoomed-out map isn't covered in text. */
     const val LABEL_MIN_ZOOM = 5f
@@ -90,10 +89,13 @@ object MapIds {
 
 /** Adds sources, layers and the plane icon to a freshly loaded style. */
 fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSettings) {
-    val plane = planeBitmap(context)
-    style.addImage(MapIds.IMG_PLANE, plane, true) // SDF: tinted per aircraft
-    style.addImage(MapIds.IMG_PLANE_OUTLINE, outlineBitmap(context, plane, OUTLINE_DP), true)
-    style.addImage(MapIds.IMG_PLANE_BORDER, outlineBitmap(context, plane, BORDER_DP), true)
+    // Per icon class: the plane, its thin border and its selection outline (SDF: tinted on the map).
+    for (cls in IconClass.entries) {
+        val plane = planeBitmap(context, cls.drawable)
+        style.addImage(iconId(cls), plane, true)
+        style.addImage(iconId(cls) + BORDER_SUFFIX, outlineBitmap(context, plane, BORDER_DP), true)
+        style.addImage(iconId(cls) + OUTLINE_SUFFIX, outlineBitmap(context, plane, OUTLINE_DP), true)
+    }
 
     style.addSource(GeoJsonSource(MapIds.SRC_TRAILS))
     style.addSource(GeoJsonSource(MapIds.SRC_SELECTED_TRAIL))
@@ -149,12 +151,12 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
     // the light map), drawn below the normal icon so only its edge shows.
     style.addLayer(
         SymbolLayer(MapIds.LYR_SELECTED_OUTLINE, MapIds.SRC_AIRCRAFT).withProperties(
-            iconImage(MapIds.IMG_PLANE_OUTLINE),
+            iconImage(concat(get("icon"), literal(OUTLINE_SUFFIX))),
             iconRotate(get("track")),
             iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
             iconAllowOverlap(true),
             iconIgnorePlacement(true),
-            iconSize(settings.iconScale * BASE_ICON_SIZE),
+            iconSize(iconSizeExpr(settings.iconScale)),
             iconColor(if (dark) "#FFFFFF" else "#000000"),
         ).withFilter(eq(get("selected"), literal(true)))
     )
@@ -162,23 +164,23 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
     // light map. Same fattened-plane trick as the selection outline, just thinner.
     style.addLayer(
         SymbolLayer(MapIds.LYR_AIRCRAFT_BORDER, MapIds.SRC_AIRCRAFT).withProperties(
-            iconImage(MapIds.IMG_PLANE_BORDER),
+            iconImage(concat(get("icon"), literal(BORDER_SUFFIX))),
             iconRotate(get("track")),
             iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
             iconAllowOverlap(true),
             iconIgnorePlacement(true),
-            iconSize(settings.iconScale * BASE_ICON_SIZE),
+            iconSize(iconSizeExpr(settings.iconScale)),
             iconColor(if (dark) "rgba(0,0,0,0.9)" else "rgba(22,26,34,0.85)"),
         )
     )
     style.addLayer(
         SymbolLayer(MapIds.LYR_AIRCRAFT, MapIds.SRC_AIRCRAFT).withProperties(
-            iconImage(MapIds.IMG_PLANE),
+            iconImage(get("icon")),
             iconRotate(get("track")),
             iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
             iconAllowOverlap(true),
             iconIgnorePlacement(true),
-            iconSize(settings.iconScale * BASE_ICON_SIZE),
+            iconSize(iconSizeExpr(settings.iconScale)),
             iconColor(toColor(get("color"))),
         )
     )
@@ -204,19 +206,27 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
 
 /** Applies settings that can change without reloading the style. */
 fun applySettings(style: Style, settings: AppSettings) {
-    style.getLayer(MapIds.LYR_AIRCRAFT)?.setProperties(iconSize(settings.iconScale * BASE_ICON_SIZE))
-    style.getLayer(MapIds.LYR_SELECTED_OUTLINE)?.setProperties(iconSize(settings.iconScale * BASE_ICON_SIZE))
-    style.getLayer(MapIds.LYR_AIRCRAFT_BORDER)?.setProperties(iconSize(settings.iconScale * BASE_ICON_SIZE))
+    style.getLayer(MapIds.LYR_AIRCRAFT)?.setProperties(iconSize(iconSizeExpr(settings.iconScale)))
+    style.getLayer(MapIds.LYR_SELECTED_OUTLINE)?.setProperties(iconSize(iconSizeExpr(settings.iconScale)))
+    style.getLayer(MapIds.LYR_AIRCRAFT_BORDER)?.setProperties(iconSize(iconSizeExpr(settings.iconScale)))
     style.getLayer(MapIds.LYR_LABELS)?.setProperties(textOffset(labelOffset(settings.iconScale)))
 }
 
 private const val BASE_ICON_SIZE = 0.5f // bitmap is 2x for sharpness
+private const val BORDER_SUFFIX = "-border"
+private const val OUTLINE_SUFFIX = "-outline"
+
+/** Map image id of an icon class; features carry it in their "icon" property. */
+fun iconId(cls: IconClass) = "ac-" + cls.id
+
+/** Icon size: the user's scale times the class scale (feature property "size"). */
+private fun iconSizeExpr(userScale: Float) = product(literal(userScale * BASE_ICON_SIZE), get("size"))
 
 /** Label offset in ems: clear of the icon's right edge (the icon is ~24 dp at 100 %). */
 private fun labelOffset(iconScale: Float) = arrayOf(1.6f * iconScale + 0.3f, 0f)
 
-private fun planeBitmap(context: Context): Bitmap {
-    val d = ContextCompat.getDrawable(context, R.drawable.ic_plane)!!
+private fun planeBitmap(context: Context, @DrawableRes res: Int): Bitmap {
+    val d = ContextCompat.getDrawable(context, res)!!
     val px = (context.resources.displayMetrics.density * 24 * 2).toInt()
     val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
     d.setBounds(0, 0, px, px)
