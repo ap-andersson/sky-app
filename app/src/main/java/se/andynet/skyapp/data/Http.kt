@@ -28,7 +28,7 @@ object Http {
     suspend fun getText(url: String): String = withContext(Dispatchers.IO) {
         client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code} for $url")
-            resp.body?.string() ?: throw IOException("Empty body for $url")
+            resp.body.string()
         }
     }
 }
