@@ -1,0 +1,86 @@
+package se.andynet.skyapp.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Size of the floating bar, shared so screens can keep their content clear of it. */
+object FloatingNavBarDefaults {
+    val Height = 64.dp
+    /** Gap between the bar and the system navigation area. */
+    val BottomMargin = 12.dp
+    /** Extra room above the bar so content doesn't touch it. */
+    val ContentGap = 8.dp
+
+    /** Bottom padding that keeps content clear of the bar (and the system nav bar under it). */
+    @Composable
+    fun contentPadding(): Dp =
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BottomMargin + Height + ContentGap
+}
+
+data class NavItem(val label: String, val icon: ImageVector)
+
+/** A rounded bar floating above the content, sized to its items and centred by the caller. */
+@Composable
+fun FloatingNavBar(
+    items: List<NavItem>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.height(FloatingNavBarDefaults.Height),
+        shape = RoundedCornerShape(percent = 50),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+        tonalElevation = 3.dp,
+        shadowElevation = 8.dp,
+    ) {
+        Row(
+            Modifier.padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            items.forEachIndexed { i, item ->
+                val selected = i == selectedIndex
+                val fg = if (selected) MaterialTheme.colorScheme.onSecondaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant
+                Column(
+                    Modifier
+                        .fillMaxHeight()
+                        .width(84.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                        .clickable(role = Role.Tab, onClick = { onSelect(i) }),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(item.icon, contentDescription = null, tint = fg)
+                    Text(item.label, style = MaterialTheme.typography.labelSmall, color = fg)
+                }
+            }
+        }
+    }
+}

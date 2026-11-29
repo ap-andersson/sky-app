@@ -6,7 +6,16 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.Alignment
+import se.andynet.skyapp.ui.FloatingNavBar
+import se.andynet.skyapp.ui.FloatingNavBarDefaults
+import se.andynet.skyapp.ui.NavItem
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Map
@@ -15,8 +24,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -79,50 +86,51 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     val app = LocalContext.current.applicationContext as SkyApp
     val mapVm: MapViewModel = viewModel { MapViewModel(app.settings) }
 
-    Scaffold(
-        topBar = {
-            if (tab != Tab.MAP) TopAppBar(
-                title = { Text(tab.label) },
-                actions = {
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
-                    }
-                },
-            )
-        },
-        bottomBar = {
-            NavigationBar {
-                Tab.entries.forEach { t ->
-                    NavigationBarItem(
-                        selected = tab == t,
-                        onClick = { tab = t },
-                        icon = { Icon(t.icon, contentDescription = null) },
-                        label = { Text(t.label) },
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        val mod = Modifier.padding(padding)
-        // Placeholders until each phase lands. They prove the network path works.
+    val barSpace = FloatingNavBarDefaults.contentPadding()
+
+    Box(Modifier.fillMaxSize()) {
         when (tab) {
-            // The map draws under the status bar; only keep clear of the bottom bar.
+            // The map fills the whole screen; overlays keep clear of the floating bar.
             Tab.MAP -> MapScreen(
                 vm = mapVm,
                 onOpenSettings = { showSettings = true },
-                modifier = Modifier.padding(bottom = padding.calculateBottomPadding()),
+                bottomInset = barSpace,
             )
-            Tab.RADIO -> ConnectionCheckScreen(
-                title = "Radio — Phase 2",
-                url = "${settings.airbandUrl}/api/mounts",
-                modifier = mod,
-            )
-            Tab.HISTORY -> ConnectionCheckScreen(
-                title = "History — Phase 3",
-                url = "${settings.historyUrl}/api/stats",
-                modifier = mod,
-            )
+            // Placeholders until each phase lands. They prove the network path works.
+            Tab.RADIO, Tab.HISTORY -> Scaffold(
+                topBar = {
+                    TopAppBar(
+                        title = { Text(tab.label) },
+                        actions = {
+                            IconButton(onClick = { showSettings = true }) {
+                                Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                            }
+                        },
+                    )
+                },
+                contentWindowInsets = WindowInsets.statusBars,
+            ) { padding ->
+                val mod = Modifier.padding(padding).padding(bottom = barSpace)
+                if (tab == Tab.RADIO) ConnectionCheckScreen(
+                    title = "Radio — Phase 2",
+                    url = "${settings.airbandUrl}/api/mounts",
+                    modifier = mod,
+                ) else ConnectionCheckScreen(
+                    title = "History — Phase 3",
+                    url = "${settings.historyUrl}/api/stats",
+                    modifier = mod,
+                )
+            }
         }
+
+        FloatingNavBar(
+            items = Tab.entries.map { NavItem(it.label, it.icon) },
+            selectedIndex = tab.ordinal,
+            onSelect = { tab = Tab.entries[it] },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(bottom = FloatingNavBarDefaults.BottomMargin),
+        )
     }
 }
-

@@ -29,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -52,7 +54,13 @@ import org.maplibre.geojson.Point
 import se.andynet.skyapp.ui.theme.isDark
 
 @Composable
-fun MapScreen(vm: MapViewModel, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun MapScreen(
+    vm: MapViewModel,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** Space at the bottom covered by floating UI (the nav bar); overlays stay above it. */
+    bottomInset: Dp = 0.dp,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val settings by vm.settings.collectAsStateWithLifecycle()
@@ -129,18 +137,32 @@ fun MapScreen(vm: MapViewModel, onOpenSettings: () -> Unit, modifier: Modifier =
         }
     }
 
-    // Initial camera: where we left off, else the receiver.
-    LaunchedEffect(map, state.receiver) {
+    // Initial camera: where we left off, else the receiver. Set once, after the style has
+    // loaded, because loading a style can apply the style's own default view.
+    var cameraSet by remember { mutableStateOf(false) }
+    LaunchedEffect(map, style, state.receiver) {
         val m = map ?: return@LaunchedEffect
-        if (m.cameraPosition.target?.let { it.latitude != 0.0 || it.longitude != 0.0 } == true) return@LaunchedEffect
+        if (cameraSet || style == null) return@LaunchedEffect
         val c = vm.camera
         val r = state.receiver
-        when {
-            c != null -> m.cameraPosition = CameraPosition.Builder()
-                .target(LatLng(c.lat, c.lon)).zoom(c.zoom).bearing(c.bearing).build()
-            r?.lat != null && r.lon != null -> m.cameraPosition = CameraPosition.Builder()
-                .target(LatLng(r.lat, r.lon)).zoom(8.0).build()
+        val pos = when {
+            c != null -> CameraPosition.Builder().target(LatLng(c.lat, c.lon)).zoom(c.zoom).bearing(c.bearing).build()
+            r?.lat != null && r.lon != null -> CameraPosition.Builder().target(LatLng(r.lat, r.lon)).zoom(8.0).build()
+            else -> return@LaunchedEffect
         }
+        m.cameraPosition = pos
+        cameraSet = true
+    }
+
+    // Keep MapLibre's attribution button and compass clear of the floating bar and status bar.
+    val density = LocalDensity.current
+    val topInsetPx = WindowInsets.statusBars.getTop(density)
+    LaunchedEffect(map, bottomInset, topInsetPx) {
+        val m = map ?: return@LaunchedEffect
+        val margin = with(density) { 8.dp.roundToPx() }
+        val bottom = with(density) { bottomInset.roundToPx() }
+        m.uiSettings.setAttributionMargins(margin, 0, 0, bottom)
+        m.uiSettings.setCompassMargins(0, topInsetPx + with(density) { 64.dp.roundToPx() }, margin, 0)
     }
 
     LaunchedEffect(style, settings.iconScale) { style?.let { applySettings(it, settings) } }
@@ -184,14 +206,18 @@ fun MapScreen(vm: MapViewModel, onOpenSettings: () -> Unit, modifier: Modifier =
         if (selected != null) {
             if (expanded) {
                 BackHandler { expanded = false }
-                AircraftDetails(selected, onCollapse = { expanded = false }, modifier = Modifier.fillMaxSize())
+                AircraftDetails(
+                    selected, onCollapse = { expanded = false },
+                    bottomInset = bottomInset, modifier = Modifier.fillMaxSize(),
+                )
             } else {
                 BackHandler { vm.select(null) }
                 AircraftSummary(
                     selected,
                     onExpand = { expanded = true },
                     onClose = { vm.select(null) },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .padding(start = 8.dp, end = 8.dp, bottom = bottomInset),
                 )
             }
         }

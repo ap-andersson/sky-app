@@ -29,6 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
@@ -97,7 +99,7 @@ private fun AltitudeDot(a: Aircraft) {
 
 /** Expanded, full-screen: every field aircraft.json has for this aircraft, grouped. */
 @Composable
-fun AircraftDetails(a: Aircraft, onCollapse: () -> Unit, modifier: Modifier = Modifier) {
+fun AircraftDetails(a: Aircraft, onCollapse: () -> Unit, modifier: Modifier = Modifier, bottomInset: Dp = 0.dp) {
     val sections = detailSections(a)
     Surface(modifier = modifier) {
         Column(Modifier.windowInsetsPadding(WindowInsets.statusBars)) {
@@ -115,7 +117,10 @@ fun AircraftDetails(a: Aircraft, onCollapse: () -> Unit, modifier: Modifier = Mo
                 AltitudeDot(a)
             }
             HorizontalDivider(Modifier.padding(top = 8.dp))
-            LazyColumn(Modifier.padding(horizontal = 16.dp)) {
+            LazyColumn(
+                Modifier.padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(bottom = bottomInset),
+            ) {
                 sections.forEach { (title, rows) ->
                     item(key = title) {
                         Text(
@@ -133,7 +138,6 @@ fun AircraftDetails(a: Aircraft, onCollapse: () -> Unit, modifier: Modifier = Mo
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     }
                 }
-                item { Text("", Modifier.padding(bottom = 24.dp)) }
             }
         }
     }
