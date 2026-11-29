@@ -215,6 +215,7 @@ fun MapScreen(
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_SELECTED_TRAIL)?.setGeoJson(featureCollection(f.selectedTrail))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_RECEIVER)?.setGeoJson(featureCollection(f.receiver))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_HEADING)?.setGeoJson(featureCollection(f.heading))
+                s.getSourceAs<GeoJsonSource>(MapIds.SRC_TRAIL_GAPS)?.setGeoJson(featureCollection(f.gaps))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_HEADING_TICKS)?.setGeoJson(featureCollection(f.headingTicks))
             }
     }
@@ -345,7 +346,8 @@ private fun ConnectionWarning(lastSuccessMs: Long, error: String?, modifier: Mod
 /** History mode: only the past flight's track, with the plane at its last position. */
 private fun historyFeatures(st: MapUiState, h: HistoryTrack): MapFeatures {
     val line = ArrayList<Feature>()
-    trailFeatures(h.points, line)
+    val gaps = ArrayList<Feature>()
+    trailFeatures(h.points, line, gaps)
     val last = h.points.last()
     val prev = h.points.getOrNull(h.points.size - 2) ?: last
     val plane = Feature.fromGeometry(Point.fromLngLat(last.lon, last.lat)).apply {
@@ -358,7 +360,7 @@ private fun historyFeatures(st: MapUiState, h: HistoryTrack): MapFeatures {
     val receiver = st.receiver?.let { r ->
         if (r.lat != null && r.lon != null) listOf(Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat))) else null
     }.orEmpty()
-    return MapFeatures(listOf(plane), emptyList(), line, receiver)
+    return MapFeatures(listOf(plane), emptyList(), line, receiver, gaps = gaps)
 }
 
 private fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -375,6 +377,7 @@ private class MapFeatures(
     val receiver: List<Feature>,
     val heading: List<Feature> = emptyList(),
     val headingTicks: List<Feature> = emptyList(),
+    val gaps: List<Feature> = emptyList(),
 )
 
 private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings): MapFeatures {
@@ -389,14 +392,15 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
         }
     }
     val trails = ArrayList<Feature>()
+    val gaps = ArrayList<Feature>()
     // Only trails of aircraft on the map: one that has left (or whose position went stale)
     // loses its trail at once instead of leaving a line without a plane.
     val onMap = st.aircraft.mapTo(HashSet()) { it.hex }
     if (se.trailSeconds > 0) st.trails.forEach { (hex, pts) ->
-        if (hex != st.selectedHex && hex in onMap) trailFeatures(pts, trails)
+        if (hex != st.selectedHex && hex in onMap) trailFeatures(pts, trails, gaps)
     }
     val selectedTrail = ArrayList<Feature>()
-    trailFeatures(st.selectedTrail, selectedTrail)
+    trailFeatures(st.selectedTrail, selectedTrail, gaps)
     val receiver = st.receiver?.let { r ->
         if (r.lat != null && r.lon != null) listOf(Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat))) else null
     }.orEmpty()
@@ -411,5 +415,5 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
                 AltitudeColors.hex(a.altitude, a.onGround), heading, ticks)
         }
     }
-    return MapFeatures(aircraft, trails, selectedTrail, receiver, heading, ticks)
+    return MapFeatures(aircraft, trails, selectedTrail, receiver, heading, ticks, gaps)
 }

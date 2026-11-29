@@ -1,6 +1,5 @@
 package se.andynet.skyapp.ui.map
 
-import androidx.core.graphics.ColorUtils
 import se.andynet.skyapp.data.LabelField
 import se.andynet.skyapp.data.adsb.Aircraft
 import se.andynet.skyapp.data.routes.Route
@@ -37,8 +36,24 @@ object AltitudeColors {
                 h0 + (h1 - h0) * (alt - a0).toFloat() / (a1 - a0)
             }
         }
-        val c = ColorUtils.HSLToColor(floatArrayOf(hue, 0.85f, 0.55f))
-        return String.format(Locale.ROOT, "#%06X", c and 0xFFFFFF)
+        return hslToHex(hue, 0.85f, 0.55f)
+    }
+
+    /** Plain Kotlin HSL → "#RRGGBB" (no Android classes, so it also runs in unit tests). */
+    private fun hslToHex(h: Float, s: Float, l: Float): String {
+        val c = (1 - abs(2 * l - 1)) * s
+        val x = c * (1 - abs((h / 60f) % 2 - 1))
+        val m = l - c / 2
+        val (r, g, b) = when {
+            h < 60 -> Triple(c, x, 0f)
+            h < 120 -> Triple(x, c, 0f)
+            h < 180 -> Triple(0f, c, x)
+            h < 240 -> Triple(0f, x, c)
+            h < 300 -> Triple(x, 0f, c)
+            else -> Triple(c, 0f, x)
+        }
+        fun ch(v: Float) = ((v + m) * 255).roundToInt().coerceIn(0, 255)
+        return String.format(Locale.ROOT, "#%02X%02X%02X", ch(r), ch(g), ch(b))
     }
 }
 

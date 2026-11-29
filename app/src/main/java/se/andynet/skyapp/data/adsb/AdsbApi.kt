@@ -61,7 +61,11 @@ class Aircraft(val raw: JsonObject) {
 }
 
 /** A point on a trail. [alt] is in feet, null on the ground. [t] is epoch seconds. */
-data class TrailPoint(val lat: Double, val lon: Double, val alt: Int?, val onGround: Boolean, val t: Double)
+data class TrailPoint(
+    val lat: Double, val lon: Double, val alt: Int?, val onGround: Boolean, val t: Double,
+    /** readsb trace flag: this point starts a new leg (a take-off after a landing). */
+    val newLeg: Boolean = false,
+)
 
 class AdsbApi(private val baseUrl: () -> String) {
 
@@ -115,7 +119,9 @@ class AdsbApi(private val baseUrl: () -> String) {
             val lon = a.getOrNull(2).num() ?: return@mapNotNull null
             val altEl = a.getOrNull(3) as? JsonPrimitive
             val ground = altEl?.isString == true && altEl.content == "ground"
-            TrailPoint(lat, lon, if (ground) null else altEl?.doubleOrNull?.toInt(), ground, base + dt)
+            // Index 6 is a bit field: 1 = stale position, 2 = start of a new leg.
+            val flags = (a.getOrNull(6) as? JsonPrimitive)?.doubleOrNull?.toInt() ?: 0
+            TrailPoint(lat, lon, if (ground) null else altEl?.doubleOrNull?.toInt(), ground, base + dt, newLeg = flags and 2 != 0)
         }
     }
 }

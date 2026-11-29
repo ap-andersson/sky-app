@@ -68,6 +68,7 @@ object MapIds {
     const val SRC_SELECTED_TRAIL = "selected-trail"
     const val SRC_RECEIVER = "receiver"
     const val SRC_HEADING = "heading-line"
+    const val SRC_TRAIL_GAPS = "trail-gaps"
     const val SRC_HEADING_TICKS = "heading-ticks"
     const val LYR_AIRCRAFT = "aircraft-icons"
     const val LYR_LABELS = "aircraft-labels"
@@ -75,6 +76,7 @@ object MapIds {
     const val LYR_SELECTED_TRAIL = "selected-trail"
     const val LYR_RECEIVER = "receiver"
     const val LYR_HEADING = "heading-line"
+    const val LYR_TRAIL_GAPS = "trail-gaps"
     const val LYR_HEADING_TICKS = "heading-ticks"
     const val LYR_SELECTED_OUTLINE = "selected-outline"
     const val LYR_AIRCRAFT_BORDER = "aircraft-border"
@@ -97,6 +99,7 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
     style.addSource(GeoJsonSource(MapIds.SRC_SELECTED_TRAIL))
     style.addSource(GeoJsonSource(MapIds.SRC_RECEIVER))
     style.addSource(GeoJsonSource(MapIds.SRC_HEADING))
+    style.addSource(GeoJsonSource(MapIds.SRC_TRAIL_GAPS))
     style.addSource(GeoJsonSource(MapIds.SRC_HEADING_TICKS))
     style.addSource(GeoJsonSource(MapIds.SRC_AIRCRAFT))
 
@@ -110,6 +113,13 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
         LineLayer(MapIds.LYR_SELECTED_TRAIL, MapIds.SRC_SELECTED_TRAIL).withProperties(
             lineColor(toColor(get("color"))), lineWidth(3f),
             lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
+        )
+    )
+    // Gaps in a trail (no data for a while): round dots in the trail's colour (D30).
+    style.addLayer(
+        LineLayer(MapIds.LYR_TRAIL_GAPS, MapIds.SRC_TRAIL_GAPS).withProperties(
+            lineColor(toColor(get("color"))), lineWidth(2.5f), lineOpacity(0.85f),
+            lineDasharray(arrayOf(0.1f, 2.5f)), lineCap(Property.LINE_CAP_ROUND),
         )
     )
     // Heading line (D29): dashed, in the plane's altitude colour, with a tick every 10 minutes.
@@ -233,30 +243,54 @@ private const val OUTLINE_DP = 1.5f
 /** The thin border on every plane. */
 private const val BORDER_DP = 0.6f
 
+/** A gap longer than this between two points is drawn dotted ("no data here"). */
+private const val DOTTED_GAP_S = 60.0
+/** A gap longer than this, or a new leg, ends the line: what came before is another flight. */
+private const val BREAK_GAP_S = 600.0
+
+/** The points after the last break (long gap or new leg), i.e. the current flight. */
+fun currentLeg(points: List<TrailPoint>): List<TrailPoint> {
+    for (i in points.indices.reversed()) {
+        if (i == 0) break
+        if (points[i].newLeg || points[i].t - points[i - 1].t > BREAK_GAP_S) return points.subList(i, points.size)
+    }
+    return points
+}
+
 /**
- * Splits a trail into runs of the same colour. Altitudes are bucketed to 500 ft so a
- * climbing aircraft gives a handful of features instead of one per point.
+ * Trail lines coloured by altitude (bucketed to 500 ft so a climb gives a handful of features
+ * instead of one per point). The trail is cut at the last break ([currentLeg]). Gaps over
+ * [DOTTED_GAP_S] go to [gaps] as straight connectors, drawn dotted.
  */
-fun trailFeatures(points: List<TrailPoint>, out: MutableList<Feature>) {
-    if (points.size < 2) return
+fun trailFeatures(points: List<TrailPoint>, out: MutableList<Feature>, gaps: MutableList<Feature>? = null) {
+    val leg = currentLeg(points)
+    if (leg.size < 2) return
     fun colorOf(p: TrailPoint) = AltitudeColors.hex(p.alt?.let { it / 500 * 500 }, p.onGround)
-    var run = mutableListOf(points[0].toPoint())
-    var color = colorOf(points[1])
-    for (i in 1 until points.size) {
-        val c = colorOf(points[i])
-        val pt = points[i].toPoint()
+    fun emit(run: List<Point>, color: String) {
+        if (run.size >= 2) out += Feature.fromGeometry(LineString.fromLngLats(run)).apply { addStringProperty("color", color) }
+    }
+    var run = mutableListOf(leg[0].toPoint())
+    var color = colorOf(leg[0])
+    for (i in 1 until leg.size) {
+        val prev = leg[i - 1]
+        val p = leg[i]
+        val pt = p.toPoint()
+        if (p.t - prev.t > DOTTED_GAP_S) {
+            emit(run, color)
+            gaps?.add(Feature.fromGeometry(LineString.fromLngLats(listOf(prev.toPoint(), pt))).apply { addStringProperty("color", color) })
+            run = mutableListOf(pt)
+            color = colorOf(p)
+            continue
+        }
+        val c = colorOf(p)
+        run.add(pt)
         if (c != color) {
-            run.add(pt)
-            out += Feature.fromGeometry(LineString.fromLngLats(run)).apply { addStringProperty("color", color) }
+            emit(run, color)
             run = mutableListOf(pt)
             color = c
-        } else {
-            run.add(pt)
         }
     }
-    if (run.size >= 2) {
-        out += Feature.fromGeometry(LineString.fromLngLats(run)).apply { addStringProperty("color", color) }
-    }
+    emit(run, color)
 }
 
 private fun TrailPoint.toPoint() = Point.fromLngLat(lon, lat)
