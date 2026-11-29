@@ -7,7 +7,7 @@ import com.composables.icons.lucide.R as Lucide
  * drawables, so use them with `painterResource(AppIcons.Map)`.
  */
 object AppIcons {
-    val Map = Lucide.drawable.lucide_ic_map
+    val Map = Lucide.drawable.lucide_ic_tower_control
     val Radio = Lucide.drawable.lucide_ic_radio
     val History = Lucide.drawable.lucide_ic_history
     val Settings = Lucide.drawable.lucide_ic_settings
