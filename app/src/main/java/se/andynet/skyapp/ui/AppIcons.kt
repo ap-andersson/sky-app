@@ -15,4 +15,8 @@ object AppIcons {
     val ChevronDown = Lucide.drawable.lucide_ic_chevron_down
     val Back = Lucide.drawable.lucide_ic_arrow_left
     val Check = Lucide.drawable.lucide_ic_check
+    val Play = Lucide.drawable.lucide_ic_play
+    val Pause = Lucide.drawable.lucide_ic_pause
+    val Close = Lucide.drawable.lucide_ic_x
+    val AudioLines = Lucide.drawable.lucide_ic_audio_lines
 }

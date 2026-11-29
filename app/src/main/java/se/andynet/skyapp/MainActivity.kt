@@ -7,7 +7,23 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
+import se.andynet.skyapp.playback.PlayKind
+import se.andynet.skyapp.ui.MiniPlayer
+import se.andynet.skyapp.ui.MiniPlayerDefaults
+import se.andynet.skyapp.ui.radio.RadioScreen
+import se.andynet.skyapp.ui.radio.RadioViewModel
 import androidx.compose.foundation.layout.BoxScope
 import se.andynet.skyapp.ui.AppIcons
 import androidx.compose.foundation.layout.WindowInsets
@@ -80,20 +96,40 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
 
     val app = LocalContext.current.applicationContext as SkyApp
     val mapVm: MapViewModel = viewModel { MapViewModel(app.settings) }
+    val radioVm: RadioViewModel = viewModel { RadioViewModel(app.settings, app.player) }
+    val nowPlaying by app.player.state.collectAsStateWithLifecycle()
+    val showMiniPlayer = nowPlaying.kind != PlayKind.NONE
 
-    val barSpace = FloatingNavBarDefaults.contentPadding()
+    // Room the floating UI takes at the bottom: the nav bar, plus the mini player when shown.
+    val barSpace = FloatingNavBarDefaults.contentPadding() +
+        if (showMiniPlayer) MiniPlayerDefaults.Height + MiniPlayerDefaults.Gap else 0.dp
 
-    // Tabs, plus Settings as the last item (it opens a screen rather than switching tab).
+    // Mini player (when something plays) above the tabs; Settings is the bar's last item and
+    // opens a screen rather than switching tab.
     val navBar: @Composable BoxScope.() -> Unit = {
-        FloatingNavBar(
-            items = Tab.entries.map { NavItem(it.label, it.icon) } + NavItem("Settings", AppIcons.Settings),
-            selectedIndex = tab.ordinal,
-            onSelect = { i -> if (i < Tab.entries.size) tab = Tab.entries[i] else showSettings = true },
-            modifier = Modifier
+        Column(
+            Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = FloatingNavBarDefaults.BottomMargin),
-        )
+                .padding(bottom = FloatingNavBarDefaults.BottomMargin)
+                .width(IntrinsicSize.Max),
+            verticalArrangement = Arrangement.spacedBy(MiniPlayerDefaults.Gap),
+        ) {
+            AnimatedVisibility(showMiniPlayer, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                MiniPlayer(
+                    nowPlaying,
+                    onClick = { tab = Tab.RADIO },
+                    onTogglePlayPause = { app.player.togglePlayPause() },
+                    onStop = { app.player.stop() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            FloatingNavBar(
+                items = Tab.entries.map { NavItem(it.label, it.icon) } + NavItem("Settings", AppIcons.Settings),
+                selectedIndex = tab.ordinal,
+                onSelect = { i -> if (i < Tab.entries.size) tab = Tab.entries[i] else showSettings = true },
+            )
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -104,23 +140,25 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
                 bottomInset = barSpace,
                 navBar = navBar,
             )
-            // Placeholders until each phase lands. They prove the network path works.
             Tab.RADIO, Tab.HISTORY -> Scaffold(
-                topBar = {
-                    TopAppBar(title = { Text(tab.label) })
-                },
+                topBar = { TopAppBar(title = { Text(tab.label) }) },
                 contentWindowInsets = WindowInsets.statusBars,
             ) { padding ->
-                val mod = Modifier.padding(padding).padding(bottom = barSpace)
-                if (tab == Tab.RADIO) ConnectionCheckScreen(
-                    title = "Radio — Phase 2",
-                    url = "${settings.airbandUrl}/api/mounts",
-                    modifier = mod,
-                ) else ConnectionCheckScreen(
-                    title = "History — Phase 3",
-                    url = "${settings.historyUrl}/api/stats",
-                    modifier = mod,
-                )
+                if (tab == Tab.RADIO) {
+                    RadioScreen(
+                        radioVm, nowPlaying,
+                        onTogglePlayPause = { app.player.togglePlayPause() },
+                        modifier = Modifier.padding(padding),
+                        bottomPadding = barSpace,
+                    )
+                } else {
+                    // Placeholder until phase 3.
+                    ConnectionCheckScreen(
+                        title = "History — Phase 3",
+                        url = "${settings.historyUrl}/api/stats",
+                        modifier = Modifier.padding(padding).padding(bottom = barSpace),
+                    )
+                }
             }
         }
 

@@ -8,15 +8,20 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
 import se.andynet.skyapp.data.Http
 import se.andynet.skyapp.data.SettingsRepository
+import se.andynet.skyapp.playback.PlayerConnection
 
 /** Holds the app-wide singletons. Small enough that no DI framework is needed. */
 class SkyApp : Application(), SingletonImageLoader.Factory {
     lateinit var settings: SettingsRepository
         private set
+    /** The app's connection to the playback service (live radio, recordings). */
+    lateinit var player: PlayerConnection
+        private set
 
     override fun onCreate() {
         super.onCreate()
         settings = SettingsRepository(this)
+        player = PlayerConnection(this).also { it.connect() }
     }
 
     val http get() = Http.client
