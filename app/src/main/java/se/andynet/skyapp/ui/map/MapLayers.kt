@@ -69,7 +69,7 @@ object MapIds {
     const val IMG_PLANE = "plane"
 
     /** Labels show from this zoom up, so a zoomed-out map isn't covered in text. */
-    const val LABEL_MIN_ZOOM = 7f
+    const val LABEL_MIN_ZOOM = 5f
 }
 
 /** Adds sources, layers and the plane icon to a freshly loaded style. */

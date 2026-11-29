@@ -2,6 +2,7 @@ package se.andynet.skyapp.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -51,6 +52,8 @@ data class AppSettings(
     /** Trail length in seconds. 0 hides trails (the selected aircraft still shows its track). */
     val trailSeconds: Int = Defaults.TRAIL_SECONDS,
     val labelFields: Set<LabelField> = Defaults.LABEL_FIELDS,
+    /** Show ground vehicles, towers and obstacles (ADS-B category C). Off by default. */
+    val showGroundObjects: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -64,6 +67,7 @@ class SettingsRepository(private val context: Context) {
         val ICON_SCALE = floatPreferencesKey("icon_scale")
         val TRAIL_SECONDS = intPreferencesKey("trail_seconds")
         val LABEL_FIELDS = stringPreferencesKey("label_fields")
+        val SHOW_GROUND_OBJECTS = booleanPreferencesKey("show_ground_objects")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -82,6 +86,7 @@ class SettingsRepository(private val context: Context) {
         labelFields = this[Keys.LABEL_FIELDS]?.let { s ->
             s.split(',').mapNotNull { n -> LabelField.entries.firstOrNull { it.name == n } }.toSet()
         } ?: Defaults.LABEL_FIELDS,
+        showGroundObjects = this[Keys.SHOW_GROUND_OBJECTS] ?: false,
     )
 
     suspend fun setTheme(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME] = mode.name }
@@ -99,6 +104,8 @@ class SettingsRepository(private val context: Context) {
     suspend fun setLabelFields(fields: Set<LabelField>) = context.dataStore.edit {
         it[Keys.LABEL_FIELDS] = fields.joinToString(",") { f -> f.name }
     }
+
+    suspend fun setShowGroundObjects(show: Boolean) = context.dataStore.edit { it[Keys.SHOW_GROUND_OBJECTS] = show }
 
     private fun String.cleanUrl() = trim().trimEnd('/')
 }

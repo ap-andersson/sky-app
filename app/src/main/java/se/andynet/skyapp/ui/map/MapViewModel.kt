@@ -118,7 +118,10 @@ class MapViewModel(settingsRepo: SettingsRepository) : ViewModel() {
             now - prev > GAP_S && keep > 0 -> backfill(maxOf(prev, now - keep), now)
         }
 
-        val visible = list.filter { it.hasPosition && (it.seenPos ?: 0.0) < MAX_POSITION_AGE_S }
+        val showGround = settings.value.showGroundObjects
+        val visible = list.filter {
+            it.hasPosition && (it.seenPos ?: 0.0) < MAX_POSITION_AGE_S && (showGround || !it.isNonAircraft)
+        }
         val keepSeconds = settings.value.trailSeconds
         val selectedHex = _state.value.selectedHex
         var selectedTrail = _state.value.selectedTrail

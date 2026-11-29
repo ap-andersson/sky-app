@@ -46,6 +46,18 @@ class Aircraft(val raw: JsonObject) {
 
     val hasPosition get() = lat != null && lon != null
     val isMilitary get() = dbFlags and 1 != 0
+    val category: String? = raw.str("category")
+
+    /**
+     * Ground vehicles, towers and obstacles rather than aircraft: ADS-B emitter category
+     * C1–C7 (emergency/service vehicles, obstacles), or a tar1090-db type for ground objects.
+     * Balloons, gliders, drones etc. (category B) still count as aircraft.
+     */
+    val isNonAircraft get() = category?.startsWith("C") == true || typeCode?.uppercase() in GROUND_TYPES
+
+    companion object {
+        private val GROUND_TYPES = setOf("TWR", "GND", "GRND", "SERV")
+    }
 }
 
 /** A point on a trail. [alt] is in feet, null on the ground. [t] is epoch seconds. */

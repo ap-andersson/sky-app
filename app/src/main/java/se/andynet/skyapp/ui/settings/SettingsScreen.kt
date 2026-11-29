@@ -31,6 +31,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
 import se.andynet.skyapp.ui.AppIcons
@@ -140,8 +143,21 @@ private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
             )
         }
     }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Show ground vehicles and towers", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Things that aren't aircraft: airport vehicles, towers, obstacles (ADS-B category C)",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = settings.showGroundObjects,
+            onCheckedChange = { scope.launch { repo.setShowGroundObjects(it) } },
+        )
+    }
     Text(
-        "Labels show when zoomed in. The selected aircraft always shows its full recent track.",
+        "Labels show from a regional zoom level and in. The selected aircraft always shows its full recent track.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
