@@ -76,6 +76,11 @@ fun MapScreen(
     navBar: @Composable BoxScope.() -> Unit = {},
     /** "Past flights" in the aircraft sheet: open History for this hex. */
     onShowHistory: (String) -> Unit = {},
+    /**
+     * False while another tab or Settings covers the map (PLAN.md D27). The map stays alive
+     * (no reload) but stops polling and rendering, and hides its overlays and Back handling.
+     */
+    active: Boolean = true,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -84,9 +89,10 @@ fun MapScreen(
     val dark = isDark(settings.theme)
     var expanded by rememberSaveable { mutableStateOf(false) }
 
-    // Poll only while this screen is visible and the app is in the foreground.
-    LaunchedEffect(vm, lifecycleOwner) {
-        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.runPolling() }
+    // Poll only while the map is showing and the app is in the foreground. On return after
+    // a pause, the poll loop fills the gap in the trails from history (D18).
+    LaunchedEffect(vm, lifecycleOwner, active) {
+        if (active) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.runPolling() }
     }
 
     val mapView = remember {
@@ -104,29 +110,22 @@ fun MapScreen(
     var style by remember { mutableStateOf<Style?>(null) }
     val currentSettings by rememberUpdatedState(settings)
 
-    // Forward lifecycle events to the MapView, and tear it down when leaving the tab.
+    // The MapView runs (started/resumed) only while the app is in the foreground AND the map
+    // is the active tab. It is torn down only when this screen leaves composition for good.
+    val mapLife = remember(mapView) { MapViewLife(mapView) }
+    val activeState = rememberUpdatedState(active)
     DisposableEffect(lifecycleOwner, mapView) {
-        val observer = LifecycleEventObserver { _, e ->
-            when (e) {
-                Lifecycle.Event.ON_START -> mapView.onStart()
-                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                Lifecycle.Event.ON_STOP -> mapView.onStop()
-                else -> Unit
-            }
-        }
+        val observer = LifecycleEventObserver { _, _ -> mapLife.sync(lifecycleOwner.lifecycle.currentState, activeState.value) }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
             map?.cameraPosition?.let { c ->
                 vm.camera = CameraState(c.target?.latitude ?: 0.0, c.target?.longitude ?: 0.0, c.zoom, c.bearing)
             }
-            val s = lifecycleOwner.lifecycle.currentState
-            if (s.isAtLeast(Lifecycle.State.RESUMED)) mapView.onPause()
-            if (s.isAtLeast(Lifecycle.State.STARTED)) mapView.onStop()
-            mapView.onDestroy()
+            mapLife.destroy()
         }
     }
+    LaunchedEffect(active) { mapLife.sync(lifecycleOwner.lifecycle.currentState, active) }
 
     // Get the map once, wire up taps.
     LaunchedEffect(mapView) {
@@ -228,19 +227,21 @@ fun MapScreen(
     Box(modifier.fillMaxSize()) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
 
-        ConnectionWarning(
+        if (active) ConnectionWarning(
             lastSuccessMs = state.lastSuccessMs,
             error = state.error,
             modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
         )
 
-        state.historyTrack?.let { h ->
+        if (active) state.historyTrack?.let { h ->
             BackHandler { vm.clearHistory() }
             HistoryBanner(
                 h, onClose = vm::clearHistory,
                 modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
             )
         }
+
+        if (!active) return@Box
 
         navBar()
 
@@ -257,6 +258,29 @@ fun MapScreen(
         if (selected != null) {
             if (expanded) BackHandler { expanded = false } else BackHandler { vm.select(null) }
         }
+    }
+}
+
+/**
+ * Moves the MapView through its lifecycle calls to match "app state AND tab active", without
+ * calling any of them twice.
+ */
+private class MapViewLife(private val view: MapView) {
+    private var started = false
+    private var resumed = false
+
+    fun sync(appState: Lifecycle.State, active: Boolean) {
+        val wantStarted = active && appState.isAtLeast(Lifecycle.State.STARTED)
+        val wantResumed = active && appState.isAtLeast(Lifecycle.State.RESUMED)
+        if (wantStarted && !started) { view.onStart(); started = true }
+        if (wantResumed && !resumed) { view.onResume(); resumed = true }
+        if (!wantResumed && resumed) { view.onPause(); resumed = false }
+        if (!wantStarted && started) { view.onStop(); started = false }
+    }
+
+    fun destroy() {
+        sync(Lifecycle.State.CREATED, false)
+        view.onDestroy()
     }
 }
 

@@ -13,7 +13,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,12 +92,6 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     var tab by rememberSaveable { mutableStateOf(Tab.MAP) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
-    if (showSettings) {
-        BackHandler { showSettings = false }
-        SettingsScreen(settings = settings, repo = repo, onBack = { showSettings = false })
-        return
-    }
-
     val app = LocalContext.current.applicationContext as SkyApp
     val mapVm: MapViewModel = viewModel { MapViewModel(app.settings) }
     val radioVm: RadioViewModel = viewModel { RadioViewModel(app.settings, app.player) }
@@ -134,34 +131,58 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
         }
     }
 
+    val mapActive = tab == Tab.MAP && !showSettings
+
     Box(Modifier.fillMaxSize()) {
-        when (tab) {
-            // The map fills the whole screen; overlays keep clear of the floating bar.
-            Tab.MAP -> MapScreen(
-                vm = mapVm,
-                bottomInset = barSpace,
-                navBar = navBar,
-                onShowHistory = { hex -> historyVm.openAircraft(hex); tab = Tab.HISTORY },
-            )
-            Tab.HISTORY -> HistoryScreen(
-                historyVm,
-                onShowTrack = { track -> mapVm.showHistory(track); tab = Tab.MAP },
-                bottomPadding = barSpace,
-            )
-            Tab.RADIO -> Scaffold(
-                topBar = { TopAppBar(title = { Text(tab.label) }) },
-                contentWindowInsets = WindowInsets.statusBars,
-            ) { padding ->
-                RadioScreen(
-                    radioVm, nowPlaying,
-                    onTogglePlayPause = { app.player.togglePlayPause() },
-                    modifier = Modifier.padding(padding),
-                    bottomPadding = barSpace,
-                )
+        // The map is always here (PLAN.md D27), so coming back to it is instant: no reload, and
+        // the trails fill in for the time away. Other screens cover it and block its touches.
+        MapScreen(
+            vm = mapVm,
+            bottomInset = barSpace,
+            navBar = navBar,
+            onShowHistory = { hex -> historyVm.openAircraft(hex); tab = Tab.HISTORY },
+            active = mapActive,
+        )
+
+        if (tab != Tab.MAP) {
+            CoverScreen {
+                when (tab) {
+                    Tab.HISTORY -> HistoryScreen(
+                        historyVm,
+                        onShowTrack = { track -> mapVm.showHistory(track); tab = Tab.MAP },
+                        bottomPadding = barSpace,
+                    )
+                    else -> Scaffold(
+                        topBar = { TopAppBar(title = { Text(tab.label) }) },
+                        contentWindowInsets = WindowInsets.statusBars,
+                    ) { padding ->
+                        RadioScreen(
+                            radioVm, nowPlaying,
+                            onTogglePlayPause = { app.player.togglePlayPause() },
+                            modifier = Modifier.padding(padding),
+                            bottomPadding = barSpace,
+                        )
+                    }
+                }
             }
+            // The map draws the bar itself (when active), so its aircraft sheet can cover it.
+            navBar()
         }
 
-        // The map draws the bar itself, so its aircraft sheet can slide up over it.
-        if (tab != Tab.MAP) navBar()
+        if (showSettings) {
+            BackHandler { showSettings = false }
+            CoverScreen { SettingsScreen(settings = settings, repo = repo, onBack = { showSettings = false }) }
+        }
     }
+}
+
+/** A full-screen layer over the map: opaque, and swallows touches so the map below can't pan. */
+@Composable
+private fun CoverScreen(content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
+    ) { content() }
 }
