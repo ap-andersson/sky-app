@@ -1,0 +1,18 @@
+# sky-alert next to ultrafeeder. Joins ultrafeeder's existing "flying" network so it can
+# read http://ultrafeeder/data/aircraft.json; the ultrafeeder stack itself is not changed.
+services:
+  sky-alert:
+    build: ./src          # until there is a published image
+    image: sky-alert:local
+    container_name: sky-alert
+    restart: unless-stopped
+    user: "1000:1000"     # owner of ./data
+    env_file: sky-alert.env
+    volumes:
+      - ./data:/data
+    networks:
+      - flying
+
+networks:
+  flying:
+    external: true
