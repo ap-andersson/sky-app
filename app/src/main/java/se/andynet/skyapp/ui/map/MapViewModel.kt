@@ -31,7 +31,10 @@ import se.andynet.skyapp.data.photos.Planespotters
 import se.andynet.skyapp.data.routes.Route
 import se.andynet.skyapp.data.routes.RouteService
 import se.andynet.skyapp.data.AppSettings
+import se.andynet.skyapp.data.ActiveFilter
 import se.andynet.skyapp.data.MapFilter
+import se.andynet.skyapp.data.SavedFilter
+import kotlinx.coroutines.flow.combine
 import se.andynet.skyapp.data.SettingsRepository
 import se.andynet.skyapp.data.adsb.AdsbApi
 import se.andynet.skyapp.data.adsb.Aircraft
@@ -78,6 +81,18 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     private val _filter = MutableStateFlow(MapFilter())
     val filter: StateFlow<MapFilter> = _filter.asStateFlow()
     private var filterSave: Job? = null
+
+    /** Named filters from the rule editor (D41). */
+    val savedFilters: StateFlow<List<SavedFilter>> =
+        settingsRepo.savedFilters.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The quick filter and the saved filters that are on, ready to test aircraft. */
+    val activeFilter: StateFlow<ActiveFilter> = combine(_filter, savedFilters) { q, s -> ActiveFilter(q, s) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, ActiveFilter.NONE)
+
+    /** The saved filter open in the editor (a new one has an id not in [savedFilters]), or null. */
+    private val _editing = MutableStateFlow<SavedFilter?>(null)
+    val editing: StateFlow<SavedFilter?> = _editing.asStateFlow()
 
     /** Whether the filter sheet is open (opened from the nav bar). */
     private val _filtersOpen = MutableStateFlow(false)
@@ -281,6 +296,38 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     }
 
     fun setFiltersOpen(open: Boolean) { _filtersOpen.value = open }
+
+    /** Clears the quick filter and switches every saved filter off (the pill's ✕). */
+    fun clearAllFilters() {
+        setFilter(MapFilter())
+        viewModelScope.launch { savedFilters.value.filter { it.enabled }.forEach { settingsRepo.putSavedFilter(it.copy(enabled = false)) } }
+    }
+
+    /** Opens the editor on [f] (null: a new filter). The sheet closes meanwhile. */
+    fun editFilter(f: SavedFilter?) {
+        _filtersOpen.value = false
+        _editing.value = f ?: SavedFilter()
+    }
+
+    /** Closes the editor and goes back to the filter sheet. */
+    fun closeEditor() {
+        _editing.value = null
+        _filtersOpen.value = true
+    }
+
+    fun saveFilter(f: SavedFilter) {
+        viewModelScope.launch { settingsRepo.putSavedFilter(f) }
+        closeEditor()
+    }
+
+    fun deleteFilter(id: String) {
+        viewModelScope.launch { settingsRepo.deleteSavedFilter(id) }
+        closeEditor()
+    }
+
+    fun setFilterEnabled(f: SavedFilter, on: Boolean) {
+        viewModelScope.launch { settingsRepo.putSavedFilter(f.copy(enabled = on)) }
+    }
 
     /** Selects an aircraft and moves the map to it. */
     fun focusOn(hex: String) {

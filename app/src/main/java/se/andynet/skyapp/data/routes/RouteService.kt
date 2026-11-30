@@ -15,7 +15,11 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.put
 import se.andynet.skyapp.data.Http
 
-data class Airport(val iata: String?, val icao: String?, val location: String?, val name: String?) {
+data class Airport(
+    val iata: String?, val icao: String?, val location: String?, val name: String?,
+    /** ISO 3166-1 alpha-2, e.g. "SE". */
+    val country: String? = null,
+) {
     /** "ARN", falling back to the ICAO code. */
     val code: String get() = iata ?: icao ?: "?"
 }
@@ -111,7 +115,7 @@ class RouteService {
         val airports = (o["_airports"] as? JsonArray).orEmpty().mapNotNull { a ->
             val ao = a as? JsonObject ?: return@mapNotNull null
             fun s(k: String) = (ao[k] as? JsonPrimitive)?.takeIf { it.isString }?.content?.ifBlank { null }
-            Airport(iata = s("iata"), icao = s("icao"), location = s("location"), name = s("name"))
+            Airport(iata = s("iata"), icao = s("icao"), location = s("location"), name = s("name"), country = s("countryiso2"))
         }
         return Route(cs, airports, (o["plausible"] as? JsonPrimitive)?.booleanOrNull)
     }

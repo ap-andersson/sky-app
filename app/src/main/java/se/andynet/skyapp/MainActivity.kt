@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import se.andynet.skyapp.ui.map.MapScreen
+import se.andynet.skyapp.ui.map.FilterEditor
 import se.andynet.skyapp.ui.map.MapViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import se.andynet.skyapp.data.AppSettings
@@ -109,7 +110,8 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     val radioVm: RadioViewModel = viewModel { RadioViewModel(app.settings, app.player) }
     val historyVm: HistoryViewModel = viewModel { HistoryViewModel(app.settings) }
     val nowPlaying by app.player.state.collectAsStateWithLifecycle()
-    val filter by mapVm.filter.collectAsStateWithLifecycle()
+    val activeFilter by mapVm.activeFilter.collectAsStateWithLifecycle()
+    val editingFilter by mapVm.editing.collectAsStateWithLifecycle()
     val filtersOpen by mapVm.filtersOpen.collectAsStateWithLifecycle()
     val showMiniPlayer = nowPlaying.kind != PlayKind.NONE
 
@@ -139,7 +141,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
             }
             val selected = if (tab == Tab.MAP && filtersOpen) BarItem.FILTERS else BarItem.entries.first { it.tab == tab }
             FloatingNavBar(
-                items = BarItem.entries.map { NavItem(it.label, it.icon, dot = it == BarItem.FILTERS && filter.isActive) },
+                items = BarItem.entries.map { NavItem(it.label, it.icon, dot = it == BarItem.FILTERS && activeFilter.isActive) },
                 selectedIndex = selected.ordinal,
                 onSelect = { i ->
                     when (val item = BarItem.entries[i]) {
@@ -189,6 +191,19 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
             }
             // The map draws the bar itself (when active), so its aircraft sheet can cover it.
             navBar()
+        }
+
+        // The rule editor for a saved filter (D41), over everything. The map keeps polling
+        // underneath so the editor's "matches now" count stays live.
+        editingFilter?.let { f ->
+            BackHandler { mapVm.closeEditor() }
+            CoverScreen {
+                FilterEditor(
+                    initial = f,
+                    isNew = mapVm.savedFilters.value.none { it.id == f.id },
+                    mapVm = mapVm,
+                )
+            }
         }
 
         if (showSettings) {

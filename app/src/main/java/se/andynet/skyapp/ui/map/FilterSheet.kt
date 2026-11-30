@@ -38,6 +38,11 @@ import androidx.compose.ui.unit.dp
 import se.andynet.skyapp.data.FlagFilter
 import se.andynet.skyapp.data.KindFilter
 import se.andynet.skyapp.data.MapFilter
+import se.andynet.skyapp.data.SavedFilter
+import se.andynet.skyapp.data.rules.Rules
+import se.andynet.skyapp.data.rules.RuleText
+import androidx.compose.material3.Switch
+import androidx.compose.ui.text.style.TextOverflow
 import se.andynet.skyapp.data.adsb.Aircraft
 import se.andynet.skyapp.ui.AppIcons
 import java.util.Locale
@@ -54,8 +59,13 @@ private const val MAX_HITS = 8
 @Composable
 fun FilterSheet(
     filter: MapFilter,
+    saved: List<SavedFilter>,
     aircraft: List<Aircraft>,
     onChange: (MapFilter) -> Unit,
+    onToggleSaved: (SavedFilter, Boolean) -> Unit,
+    /** Opens the rule editor on a saved filter; null makes a new one. */
+    onEditSaved: (SavedFilter?) -> Unit,
+    onClearAll: () -> Unit,
     onJumpTo: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -75,7 +85,7 @@ fun FilterSheet(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Filters", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                TextButton(onClick = { onChange(MapFilter()) }, enabled = filter.isActive) { Text("Clear all") }
+                TextButton(onClick = onClearAll, enabled = filter.isActive || saved.any { it.enabled }) { Text("Clear all") }
             }
 
             OutlinedTextField(
@@ -95,6 +105,37 @@ fun FilterSheet(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, imeAction = ImeAction.Done),
             )
             if (filter.text.isNotBlank()) SearchHits(filter.text, aircraft, onJumpTo)
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Saved filters", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(top = 4.dp))
+                TextButton(onClick = { onEditSaved(null) }) { Text("New") }
+            }
+            if (saved.isEmpty()) {
+                Text(
+                    "Build your own with any of sky-alert's fields, e.g. \"Swedish government\" or \"Low and slow\". " +
+                        "With several on, aircraft matching any of them show.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else Column {
+                saved.forEach { f ->
+                    val error = remember(f.match) { Rules.validate(f.match) }
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onEditSaved(f) }.padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(f.name.ifBlank { "Unnamed" }, style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                error?.let { "Not valid: $it" } ?: RuleText.summary(f.match),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Switch(checked = f.enabled, onCheckedChange = { onToggleSaved(f, it) }, modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
+            }
 
             Section("Aircraft")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -121,7 +162,7 @@ fun FilterSheet(
             AltitudeBand(filter, onChange)
 
             Text(
-                "Several chips in one group show any of them; the groups, the altitude band and the search must all match. " +
+                "Several chips in one group show any of them; the groups, the altitude band, the search and the saved filters must all match. " +
                     "Hide or dim the rest in Settings → Map.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -80,6 +80,7 @@ class SettingsRepository(private val context: Context) {
         val UNKNOWN_TYPES = stringPreferencesKey("unknown_types")
         val DIM_FILTERED = booleanPreferencesKey("dim_filtered")
         val MAP_FILTER = stringPreferencesKey("map_filter")
+        val SAVED_FILTERS = stringPreferencesKey("saved_filters")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -160,6 +161,23 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setMapFilter(f: MapFilter) = context.dataStore.edit { it[Keys.MAP_FILTER] = Http.json.encodeToString(MapFilter.serializer(), f) }
+
+    /** Named filters from the rule editor, in the user's order (PLAN.md D41). */
+    val savedFilters: Flow<List<SavedFilter>> = context.dataStore.data.map { p ->
+        p[Keys.SAVED_FILTERS]?.let { SavedFilter.decodeList(it) }.orEmpty()
+    }
+
+    /** Adds [f], or replaces the filter with the same id in place. */
+    suspend fun putSavedFilter(f: SavedFilter) = context.dataStore.edit { p ->
+        val list = p[Keys.SAVED_FILTERS]?.let { SavedFilter.decodeList(it) }.orEmpty()
+        val next = if (list.any { it.id == f.id }) list.map { if (it.id == f.id) f else it } else list + f
+        p[Keys.SAVED_FILTERS] = SavedFilter.encodeList(next)
+    }
+
+    suspend fun deleteSavedFilter(id: String) = context.dataStore.edit { p ->
+        val list = p[Keys.SAVED_FILTERS]?.let { SavedFilter.decodeList(it) }.orEmpty()
+        p[Keys.SAVED_FILTERS] = SavedFilter.encodeList(list.filter { it.id != id })
+    }
 
     suspend fun clearUnknownTypes() = context.dataStore.edit { it.remove(Keys.UNKNOWN_TYPES) }
 

@@ -68,6 +68,7 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
+import se.andynet.skyapp.data.ActiveFilter
 import se.andynet.skyapp.data.MapFilter
 import se.andynet.skyapp.data.adsb.Aircraft
 import se.andynet.skyapp.ui.theme.isDark
@@ -93,6 +94,8 @@ fun MapScreen(
     val settings by vm.settings.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
     val filter by vm.filter.collectAsStateWithLifecycle()
+    val activeFilter by vm.activeFilter.collectAsStateWithLifecycle()
+    val saved by vm.savedFilters.collectAsStateWithLifecycle()
     val filtersOpen by vm.filtersOpen.collectAsStateWithLifecycle()
     val dark = isDark(settings.theme)
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -223,7 +226,7 @@ fun MapScreen(
     // Push data to the map whenever state or relevant settings change.
     LaunchedEffect(style) {
         val s = style ?: return@LaunchedEffect
-        combine(vm.state, vm.settings, vm.filter) { st, se, fi -> Triple(st, se, fi) }
+        combine(vm.state, vm.settings, vm.activeFilter) { st, se, fi -> Triple(st, se, fi) }
             .map { (st, se, fi) -> buildFeatures(st, se, fi) }
             .flowOn(Dispatchers.Default)
             .collect { f ->
@@ -254,12 +257,12 @@ fun MapScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ConnectionWarning(lastSuccessMs = state.lastSuccessMs, error = state.error)
-            if (filter.isActive && state.historyTrack == null) {
-                val outside = remember(state.aircraft, filter) { state.aircraft.count { !filter.matches(it) } }
+            if (activeFilter.isActive && state.historyTrack == null) {
+                val outside = remember(state.aircraft, activeFilter) { state.aircraft.count { !activeFilter.matches(it, state.routeOf(it)) } }
                 FilterPill(
                     outside = outside, dimmed = settings.dimFiltered,
                     onClick = { vm.setFiltersOpen(true) },
-                    onClear = { vm.setFilter(MapFilter()) },
+                    onClear = vm::clearAllFilters,
                 )
             }
         }
@@ -288,7 +291,11 @@ fun MapScreen(
         LaunchedEffect(state.selectedHex) { if (state.selectedHex == null) expanded = false }
         if (filtersOpen) FilterSheet(
             filter = filter,
+            saved = saved,
             aircraft = state.aircraft,
+            onToggleSaved = vm::setFilterEnabled,
+            onEditSaved = vm::editFilter,
+            onClearAll = vm::clearAllFilters,
             onChange = vm::setFilter,
             onJumpTo = { hex -> vm.setFiltersOpen(false); vm.focusOn(hex) },
             onDismiss = { vm.setFiltersOpen(false) },
@@ -442,12 +449,12 @@ private class MapFeatures(
     val gaps: List<Feature> = emptyList(),
 )
 
-private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings, filter: MapFilter): MapFeatures {
+private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings, filter: ActiveFilter): MapFeatures {
     st.historyTrack?.let { return historyFeatures(st, it) }
     // The filter (D40): aircraft outside it are left out, or dimmed. The selected one always shows.
     val shown = ArrayList<Pair<Aircraft, Boolean>>(st.aircraft.size)
     for (a in st.aircraft) {
-        val match = !filter.isActive || a.hex == st.selectedHex || filter.matches(a)
+        val match = !filter.isActive || a.hex == st.selectedHex || filter.matches(a, st.routeOf(a))
         if (match || se.dimFiltered) shown += a to match
     }
     // Dimmed ones first, so matching aircraft are drawn on top of them.
