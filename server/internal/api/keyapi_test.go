@@ -174,3 +174,23 @@ func TestRequestRateLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestKeyRuleWithRegion(t *testing.T) {
+	h, _ := newKeyServer(t, KeyLimits{})
+	// As sky-app sends it: a polygon drawn in its area editor.
+	body := `{"name":"Over Linköping","match":{"op":"all","items":[{"field":"military","cmp":"is"}]},"notify":{"priority":4},` +
+		`"region":{"type":"polygon","points":[[58.5,15.4],[58.5,15.8],[58.3,15.8],[58.3,15.4]]}}`
+	rec := kdo(t, h, call{"POST", "/api/v1/k/" + keyA + "/rules", body, true, ""})
+	if rec.Code != 201 {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	got := kdo(t, h, call{"GET", "/api/v1/k/" + keyA + "/rules", "", true, ""}).Body.String()
+	if !strings.Contains(got, `"region":{"type":"polygon","points":[[58.5,15.4]`) {
+		t.Errorf("region not stored: %s", got)
+	}
+	bad := strings.Replace(body, `[58.3,15.8],[58.3,15.4]`, ``, 1)
+	bad = strings.Replace(bad, `[58.5,15.8],`, `[58.5,15.8]`, 1)
+	if c := kdo(t, h, call{"POST", "/api/v1/k/" + keyA + "/rules", bad, true, ""}).Code; c != 400 {
+		t.Errorf("two-point polygon: %d", c)
+	}
+}
