@@ -31,6 +31,7 @@ type Message struct {
 	// and what the app needs to show and update it.
 	Owner  string `json:"-"`
 	Hex    string `json:"-"`
+	Type   string `json:"-"` // ICAO type code, for the app's icon
 	RuleID string `json:"-"`
 	State  string `json:"-"` // live, gone or unmatched
 

@@ -76,6 +76,7 @@ func Format(ev engine.Event, defaultTopic, linkBase string) Message {
 		Tags:     r.Notify.Tags,
 		Owner:    r.Owner,
 		Hex:      a.Hex,
+		Type:     a.TypeCode,
 		RuleID:   r.ID,
 		State:    "live",
 	}

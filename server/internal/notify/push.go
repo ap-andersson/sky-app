@@ -42,6 +42,7 @@ type Payload struct {
 	Rule     string `json:"rule,omitempty"`
 	RuleName string `json:"rule_name,omitempty"`
 	Hex      string `json:"hex,omitempty"`
+	Type     string `json:"type,omitempty"` // ICAO type code
 	Title    string `json:"title,omitempty"`
 	Body     string `json:"body,omitempty"`
 	Priority int    `json:"prio,omitempty"` // 2 low, 3 default, 4 high
@@ -64,7 +65,7 @@ func PayloadOf(m Message, now time.Time) Payload {
 	if id == "" {
 		id = fmt.Sprintf("sa-%d", now.UnixNano())
 	}
-	return Payload{V: 1, Kind: kind, ID: id, Rule: m.RuleID, Hex: m.Hex, Title: m.Title, Body: m.Message,
+	return Payload{V: 1, Kind: kind, ID: id, Rule: m.RuleID, Hex: m.Hex, Type: m.Type, Title: m.Title, Body: m.Message,
 		Priority: m.Priority, State: m.State, At: now.Unix()}
 }
 
