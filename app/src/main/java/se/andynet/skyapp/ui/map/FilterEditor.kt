@@ -57,6 +57,8 @@ import se.andynet.skyapp.data.rules.FieldKind
 import se.andynet.skyapp.data.rules.GroupDraft
 import se.andynet.skyapp.data.rules.GroupMode
 import se.andynet.skyapp.data.rules.Node
+import se.andynet.skyapp.data.rules.Region
+import se.andynet.skyapp.data.rules.Geo
 import se.andynet.skyapp.data.rules.RuleException
 import se.andynet.skyapp.data.rules.RuleText
 import se.andynet.skyapp.data.rules.Rules
@@ -64,7 +66,7 @@ import se.andynet.skyapp.ui.AppIcons
 
 /** The rule editor for a saved filter (PLAN.md D41). "Make alert" turns it into an alert rule. */
 @Composable
-fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel, onMakeAlert: (String, Node) -> Unit) {
+fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel, onMakeAlert: (String, Node, Region?) -> Unit) {
     RuleEditor(
         key = initial.id,
         title = if (isNew) "New filter" else "Edit filter",
@@ -75,9 +77,10 @@ fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel, onMa
         what = "Show aircraft matching",
         onBack = mapVm::closeEditor,
         onDelete = if (isNew) null else ({ mapVm.deleteFilter(initial.id) }),
-        onSave = { name, node -> mapVm.saveFilter(initial.copy(name = name, match = node)) },
-        extraActions = { name, node ->
-            IconButton(onClick = { node?.let { onMakeAlert(name, it) } }, enabled = node != null) {
+        initialRegion = initial.region,
+        onSave = { name, node, region -> mapVm.saveFilter(initial.copy(name = name, match = node, region = region)) },
+        extraActions = { name, node, region ->
+            IconButton(onClick = { node?.let { onMakeAlert(name, it, region) } }, enabled = node != null) {
                 Icon(painterResource(AppIcons.Bell), "Make an alert from this filter", Modifier.size(20.dp))
             }
         },
@@ -101,14 +104,17 @@ fun RuleEditor(
     what: String,
     onBack: () -> Unit,
     onDelete: (() -> Unit)?,
-    onSave: (String, Node) -> Unit,
+    onSave: (String, Node, Region?) -> Unit,
+    initialRegion: Region? = null,
     saving: Boolean = false,
     message: String? = null,
     extra: @Composable () -> Unit = {},
-    /** Extra top-bar actions; get the current name and the rule (null while invalid). */
-    extraActions: @Composable (String, Node?) -> Unit = { _, _ -> },
+    /** Extra top-bar actions; get the current name, the rule (null while invalid) and the area. */
+    extraActions: @Composable (String, Node?, Region?) -> Unit = { _, _, _ -> },
 ) {
     var name by rememberSaveable(key) { mutableStateOf(initialName) }
+    var region by remember(key) { mutableStateOf(initialRegion) }
+    var drawing by remember(key) { mutableStateOf(false) }
     val parsed = remember(key) { Drafts.fromNode(initialMatch) }
     var root by remember(key) {
         mutableStateOf(parsed?.takeIf { it.items.isNotEmpty() } ?: GroupDraft(items = listOf(CondDraft())))
@@ -123,13 +129,21 @@ fun RuleEditor(
             else -> null
         }
     }
-    val matching = remember(node, error, state.aircraft) {
-        if (error != null) null else try {
-            val m = Rules.compile(node)
+    val matching = remember(node, region, error, state.aircraft) {
+        if (error != null) null else Rules.compileWithRegion(node, region)?.let { m ->
             state.aircraft.count { m(Ctx(it, state.routeOf(it))) }
-        } catch (_: RuleException) { null }
+        }
     }
     val canSave = parsed != null || isNew
+
+    if (drawing) {
+        AreaEditor(
+            initial = region, mapVm = mapVm,
+            onDone = { region = it; drawing = false },
+            onCancel = { drawing = false },
+        )
+        return
+    }
 
     Scaffold(
         topBar = {
@@ -139,12 +153,12 @@ fun RuleEditor(
                     IconButton(onClick = onBack) { Icon(painterResource(AppIcons.Back), "Back") }
                 },
                 actions = {
-                    extraActions(name.trim(), if (canSave && error == null) node else null)
+                    extraActions(name.trim(), if (canSave && error == null) node else null, region)
                     if (onDelete != null) IconButton(onClick = onDelete, enabled = !saving) {
                         Icon(painterResource(AppIcons.Trash), "Delete", Modifier.size(20.dp))
                     }
                     TextButton(
-                        onClick = { onSave(name.trim(), node) },
+                        onClick = { onSave(name.trim(), node, region) },
                         enabled = canSave && error == null && name.isNotBlank() && !saving,
                     ) { Text(if (saving) "Saving…" else "Save") }
                 },
@@ -170,6 +184,19 @@ fun RuleEditor(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
             extra()
+
+            // The area (PLAN.md D43): anywhere, or a circle/polygon drawn on a map.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Area", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        region?.let { Geo.describe(it) } ?: "Anywhere",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (region != null) TextButton(onClick = { region = null }) { Text("Remove") }
+                OutlinedButton(onClick = { drawing = true }) { Text(if (region == null) "Draw on map" else "Edit") }
+            }
 
             if (!canSave) {
                 Text(

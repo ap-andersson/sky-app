@@ -26,6 +26,8 @@ class PushManager(
 ) {
     private val api = AlertsApi(alertsUrl)
     private val lock = Mutex()
+    /** The last registration sent this run (key, endpoint, keys), so repeats are skipped. */
+    private var lastSynced: List<String?>? = null
 
     /** Whether a UnifiedPush distributor (the ntfy app) is installed. */
     fun hasDistributor(): Boolean = UnifiedPush.getDistributors(context).isNotEmpty()
@@ -68,13 +70,20 @@ class PushManager(
     /** Registers (or moves) this device with sky-alert under the current sync key. */
     suspend fun syncDevice() = lock.withLock {
         val p = settings.push.first()
-        if (!p.wanted || p.endpoint == null) return@withLock
+        if (!p.wanted || p.endpoint == null) {
+            Log.d(TAG, "sync skipped: wanted=${p.wanted} endpoint=${p.endpoint != null}"); return@withLock
+        }
         if (p.pubKey == null || p.auth == null) {
             settings.setPushError("The ntfy app gave no encryption keys; update it"); return@withLock
         }
         val key = settings.ensureSyncKey()
+        val what = listOf(key, p.endpoint, p.pubKey, p.auth)
+        if (what == lastSynced && p.deviceId != null && p.registeredKey == key) {
+            Log.d(TAG, "sync skipped: already registered"); return@withLock
+        }
         try {
             val d = api.putDevice(key, deviceName(), p.endpoint, p.pubKey, p.auth)
+            lastSynced = what
             settings.setPushRegistered(d.id, key)
             settings.setPushError(null)
             Log.i(TAG, "device registered with sky-alert")
@@ -92,6 +101,7 @@ class PushManager(
         val id = p.deviceId
         val key = p.registeredKey
         if (id != null && key != null) runCatching { api.deleteDevice(key, id) }
+        lastSynced = null
         settings.setPushRegistered(null, null)
     }
 

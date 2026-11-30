@@ -90,6 +90,11 @@ fun MapScreen(
      * (no reload) but stops polling and rendering, and hides its overlays and Back handling.
      */
     active: Boolean = true,
+    /**
+     * Poll even while the map is hidden, e.g. while an alert editor over another tab shows
+     * live matches and aircraft (PLAN.md D43). The MapView itself stays paused.
+     */
+    keepPolling: Boolean = false,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -104,8 +109,8 @@ fun MapScreen(
 
     // Poll only while the map is showing and the app is in the foreground. On return after
     // a pause, the poll loop fills the gap in the trails from history (D18).
-    LaunchedEffect(vm, lifecycleOwner, active) {
-        if (active) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.runPolling() }
+    LaunchedEffect(vm, lifecycleOwner, active || keepPolling) {
+        if (active || keepPolling) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.runPolling() }
     }
 
     val mapView = remember {

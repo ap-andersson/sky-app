@@ -7,6 +7,7 @@ import se.andynet.skyapp.data.routes.Route
 import se.andynet.skyapp.data.rules.Ctx
 import se.andynet.skyapp.data.rules.Matcher
 import se.andynet.skyapp.data.rules.Node
+import se.andynet.skyapp.data.rules.Region
 import se.andynet.skyapp.data.rules.RuleException
 import se.andynet.skyapp.data.rules.Rules
 import java.util.UUID
@@ -18,6 +19,8 @@ data class SavedFilter(
     val name: String = "",
     val enabled: Boolean = true,
     val match: Node = Node.all(),
+    /** Only aircraft inside this area (PLAN.md D43), or null for anywhere. */
+    val region: Region? = null,
 ) {
     companion object {
         private val listSerializer = ListSerializer(serializer())
@@ -32,9 +35,7 @@ data class SavedFilter(
  * on) at least one of them (D40/D41). Saved filters that don't compile are ignored.
  */
 class ActiveFilter(val quick: MapFilter, saved: List<SavedFilter>) {
-    private val matchers: List<Matcher> = saved.filter { it.enabled }.mapNotNull { f ->
-        try { Rules.compile(f.match) } catch (_: RuleException) { null }
-    }
+    private val matchers: List<Matcher> = saved.filter { it.enabled }.mapNotNull { f -> Rules.compileWithRegion(f.match, f.region) }
 
     val savedOn: Int get() = matchers.size
     val isActive: Boolean get() = quick.isActive || matchers.isNotEmpty()

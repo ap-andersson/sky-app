@@ -138,6 +138,17 @@ object Rules {
         return compileNode(root, "match", 1)
     }
 
+    /**
+     * [root] limited to [region] (null: anywhere), or null if either isn't valid. An aircraft
+     * without a position never matches a rule with an area, as in sky-alert.
+     */
+    fun compileWithRegion(root: Node, region: Region?): Matcher? {
+        val m = try { compile(root) } catch (_: RuleException) { return null }
+        if (region == null) return m
+        val inside = Geo.contains(region) ?: return null
+        return { c -> val lat = c.a.lat; val lon = c.a.lon; lat != null && lon != null && inside(lat, lon) && m(c) }
+    }
+
     /** null if [root] is valid, else what's wrong with it. */
     fun validate(root: Node): String? = try { compile(root); null } catch (e: RuleException) { e.message }
 

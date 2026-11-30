@@ -3,7 +3,7 @@ package se.andynet.skyapp.data.alerts
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.JsonElement
+import se.andynet.skyapp.data.rules.Region
 import se.andynet.skyapp.data.Http
 import se.andynet.skyapp.data.rules.Node
 
@@ -28,8 +28,8 @@ data class AlertRule(
     val enabled: Boolean = true,
     val match: Node = Node.all(),
     val notify: AlertNotify = AlertNotify(),
-    /** A drawn circle or polygon (sky-alert's region). Kept as is; the app doesn't edit it yet. */
-    val region: JsonElement? = null,
+    /** The area the rule is limited to (PLAN.md D43), or null for anywhere. */
+    val region: Region? = null,
     val stats: AlertStats? = null,
 )
 
@@ -40,7 +40,7 @@ private data class RuleBody(
     val enabled: Boolean = true,
     val match: Node,
     val notify: AlertNotify,
-    val region: JsonElement? = null,
+    val region: Region? = null,
 )
 
 /** One alert that fired (sky-alert's history). [at] is RFC 3339. */

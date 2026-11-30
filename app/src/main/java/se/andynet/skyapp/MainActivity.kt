@@ -199,6 +199,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
             navBar = navBar,
             onShowHistory = { hex -> historyVm.openAircraft(hex); tab = Tab.HISTORY },
             onCreateAlert = { a -> alertsVm.newFor(a) },
+            keepPolling = alertEditing != null,
             active = mapActive,
         )
 
@@ -239,7 +240,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
                     initial = f,
                     isNew = mapVm.savedFilters.value.none { it.id == f.id },
                     mapVm = mapVm,
-                    onMakeAlert = { name, node -> alertsVm.newFrom(name, node) },
+                    onMakeAlert = { name, node, region -> alertsVm.newFrom(name, node, region) },
                 )
             }
         }

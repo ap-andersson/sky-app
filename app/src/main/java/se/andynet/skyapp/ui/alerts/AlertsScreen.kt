@@ -197,7 +197,7 @@ private fun RuleRow(r: AlertRule, onClick: () -> Unit, onToggle: (Boolean) -> Un
                 )
             }
             Text(
-                error?.let { "Not valid in the app: $it" } ?: RuleText.summary(r.match),
+                error?.let { "Not valid in the app: $it" } ?: (RuleText.summary(r.match) + (r.region?.let { " · " + se.andynet.skyapp.data.rules.Geo.describe(it) } ?: "")),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
@@ -261,8 +261,9 @@ fun AlertEditor(vm: AlertsViewModel, mapVm: MapViewModel) {
         what = "Alert on aircraft matching",
         onBack = vm::closeEditor,
         onDelete = if (e.isNew) null else ({ vm.delete(r.id) }),
-        onSave = { name, node ->
-            vm.save(r.copy(name = name, match = node, notify = AlertNotify(
+        initialRegion = r.region,
+        onSave = { name, node, region ->
+            vm.save(r.copy(name = name, match = node, region = region, notify = AlertNotify(
                 priority = priority,
                 mode = if (transition) "transition" else null,
                 rearmMinutes = if (transition) null else rearm,

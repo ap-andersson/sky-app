@@ -126,7 +126,7 @@ fun FilterSheet(
                         Column(Modifier.weight(1f)) {
                             Text(f.name.ifBlank { "Unnamed" }, style = MaterialTheme.typography.bodyLarge)
                             Text(
-                                error?.let { "Not valid: $it" } ?: RuleText.summary(f.match),
+                                error?.let { "Not valid: $it" } ?: (RuleText.summary(f.match) + (f.region?.let { " · " + se.andynet.skyapp.data.rules.Geo.describe(it) } ?: "")),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis,

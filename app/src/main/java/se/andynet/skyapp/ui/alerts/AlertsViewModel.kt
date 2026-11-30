@@ -22,6 +22,7 @@ import se.andynet.skyapp.data.alerts.AlertRule
 import se.andynet.skyapp.data.alerts.AlertsApi
 import se.andynet.skyapp.data.adsb.Aircraft
 import se.andynet.skyapp.data.rules.Node
+import se.andynet.skyapp.data.rules.Region
 
 data class AlertsUiState(
     val rules: List<AlertRule> = emptyList(),
@@ -76,7 +77,9 @@ class AlertsViewModel(private val app: SkyApp) : ViewModel() {
     fun edit(rule: AlertRule?) { _editing.value = AlertEditing(rule ?: AlertRule()) }
 
     /** A new alert with this rule (from a saved filter). */
-    fun newFrom(name: String, match: Node) { _editing.value = AlertEditing(AlertRule(name = name, match = match)) }
+    fun newFrom(name: String, match: Node, region: Region? = null) {
+        _editing.value = AlertEditing(AlertRule(name = name, match = match, region = region))
+    }
 
     /** A new alert for one aircraft (from the map's aircraft sheet). */
     fun newFor(a: Aircraft) {
