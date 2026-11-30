@@ -46,6 +46,8 @@ class Aircraft(val raw: JsonObject) {
 
     val hasPosition get() = lat != null && lon != null
     val isMilitary get() = dbFlags and 1 != 0
+    /** readsb's emergency status (general, lifeguard, minfuel, nordo, unlawful, downed). */
+    val isEmergency get() = raw.str("emergency").let { it != null && it != "none" }
     val category: String? = raw.str("category")
 
     /**

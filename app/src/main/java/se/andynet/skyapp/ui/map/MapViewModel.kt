@@ -6,7 +6,11 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -27,6 +31,7 @@ import se.andynet.skyapp.data.photos.Planespotters
 import se.andynet.skyapp.data.routes.Route
 import se.andynet.skyapp.data.routes.RouteService
 import se.andynet.skyapp.data.AppSettings
+import se.andynet.skyapp.data.MapFilter
 import se.andynet.skyapp.data.SettingsRepository
 import se.andynet.skyapp.data.adsb.AdsbApi
 import se.andynet.skyapp.data.adsb.Aircraft
@@ -69,6 +74,19 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     private val _state = MutableStateFlow(MapUiState())
     val state: StateFlow<MapUiState> = _state.asStateFlow()
 
+    /** The map filter (PLAN.md D37). Changed here at once, saved in the background. */
+    private val _filter = MutableStateFlow(MapFilter())
+    val filter: StateFlow<MapFilter> = _filter.asStateFlow()
+    private var filterSave: Job? = null
+
+    /** Whether the filter sheet is open (opened from the nav bar). */
+    private val _filtersOpen = MutableStateFlow(false)
+    val filtersOpen: StateFlow<Boolean> = _filtersOpen.asStateFlow()
+
+    /** Aircraft the map should move to (from the filter sheet's search). */
+    private val _focus = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val focus: SharedFlow<String> = _focus.asSharedFlow()
+
     /** Last camera, so the map comes back where it was after switching tabs. */
     var camera: CameraState? = null
 
@@ -94,6 +112,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     private val backfillLock = Mutex()
 
     init {
+        viewModelScope.launch { _filter.value = settingsRepo.mapFilter.first() }
         viewModelScope.launch { routeService.routes.collect { r -> _state.update { it.copy(routes = r) } } }
         // A longer trail setting needs older history than we have.
         viewModelScope.launch {
@@ -253,6 +272,20 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
         val cutoff = (lastPollT ?: return) - keep
         trails.values.forEach { q -> while (q.isNotEmpty() && q.first().t < cutoff) q.removeFirst() }
         _state.update { it.copy(trails = trailSnapshot(keep)) }
+    }
+
+    fun setFilter(f: MapFilter) {
+        _filter.value = f
+        filterSave?.cancel()
+        filterSave = viewModelScope.launch { delay(500); settingsRepo.setMapFilter(f) }
+    }
+
+    fun setFiltersOpen(open: Boolean) { _filtersOpen.value = open }
+
+    /** Selects an aircraft and moves the map to it. */
+    fun focusOn(hex: String) {
+        select(hex)
+        _focus.tryEmit(hex)
     }
 
     /** Shows a past flight's track on the map (live traffic is hidden meanwhile). */

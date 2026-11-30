@@ -188,6 +188,19 @@ private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
             onCheckedChange = { scope.launch { repo.setShowGroundObjects(it) } },
         )
     }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Dim filtered aircraft", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "Aircraft outside the map filter show as faint grey icons instead of being hidden",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = settings.dimFiltered,
+            onCheckedChange = { scope.launch { repo.setDimFiltered(it) } },
+        )
+    }
     Text(
         "Labels show from a regional zoom level and in. The selected aircraft always shows its full recent track.",
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

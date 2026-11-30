@@ -59,6 +59,8 @@ data class AppSettings(
     val showGroundObjects: Boolean = false,
     /** Dashed line ahead of the selected plane: where it gets in this many minutes. 0 = off. */
     val headingLineMinutes: Int = 0,
+    /** Aircraft outside the map filter: dimmed (grey, no label) instead of hidden. PLAN.md D40. */
+    val dimFiltered: Boolean = false,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -76,6 +78,8 @@ class SettingsRepository(private val context: Context) {
         val RECENT_SEARCHES = stringPreferencesKey("recent_searches")
         val HEADING_LINE_MINUTES = intPreferencesKey("heading_line_minutes")
         val UNKNOWN_TYPES = stringPreferencesKey("unknown_types")
+        val DIM_FILTERED = booleanPreferencesKey("dim_filtered")
+        val MAP_FILTER = stringPreferencesKey("map_filter")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -96,6 +100,7 @@ class SettingsRepository(private val context: Context) {
         } ?: Defaults.LABEL_FIELDS,
         showGroundObjects = this[Keys.SHOW_GROUND_OBJECTS] ?: false,
         headingLineMinutes = (this[Keys.HEADING_LINE_MINUTES] ?: 0).takeIf { it in Defaults.HEADING_LINE_MINUTES } ?: 0,
+        dimFiltered = this[Keys.DIM_FILTERED] ?: false,
     )
 
     suspend fun setTheme(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME] = mode.name }
@@ -146,6 +151,15 @@ class SettingsRepository(private val context: Context) {
             .take(UnknownType.MAX)
         p[Keys.UNKNOWN_TYPES] = UnknownType.encode(list)
     }
+
+    suspend fun setDimFiltered(dim: Boolean) = context.dataStore.edit { it[Keys.DIM_FILTERED] = dim }
+
+    /** The map filter, kept across restarts (PLAN.md D37). */
+    val mapFilter: Flow<MapFilter> = context.dataStore.data.map { p ->
+        p[Keys.MAP_FILTER]?.let { runCatching { Http.json.decodeFromString(MapFilter.serializer(), it) }.getOrNull() } ?: MapFilter()
+    }
+
+    suspend fun setMapFilter(f: MapFilter) = context.dataStore.edit { it[Keys.MAP_FILTER] = Http.json.encodeToString(MapFilter.serializer(), f) }
 
     suspend fun clearUnknownTypes() = context.dataStore.edit { it.remove(Keys.UNKNOWN_TYPES) }
 

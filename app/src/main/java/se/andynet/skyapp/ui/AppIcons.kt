@@ -25,6 +25,8 @@ object AppIcons {
     val ChevronLeft = Lucide.drawable.lucide_ic_chevron_left
     val ChevronRight = Lucide.drawable.lucide_ic_chevron_right
     val Filters = Lucide.drawable.lucide_ic_sliders_horizontal
+    val Funnel = Lucide.drawable.lucide_ic_funnel
+    val Bell = Lucide.drawable.lucide_ic_bell
     val Plane = Lucide.drawable.lucide_ic_plane
     val Route = Lucide.drawable.lucide_ic_route
     val Trash = Lucide.drawable.lucide_ic_trash_2

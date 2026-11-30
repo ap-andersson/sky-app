@@ -26,6 +26,7 @@ import se.andynet.skyapp.playback.PlayKind
 import se.andynet.skyapp.ui.MiniPlayer
 import se.andynet.skyapp.ui.MiniPlayerDefaults
 import se.andynet.skyapp.ui.radio.RadioScreen
+import se.andynet.skyapp.ui.alerts.AlertsScreen
 import se.andynet.skyapp.ui.history.HistoryScreen
 import se.andynet.skyapp.ui.history.HistoryViewModel
 import se.andynet.skyapp.ui.radio.RadioViewModel
@@ -65,6 +66,17 @@ enum class Tab(val label: String, @DrawableRes val icon: Int) {
     MAP("Map", AppIcons.Map),
     RADIO("Radio", AppIcons.Radio),
     HISTORY("History", AppIcons.History),
+    ALERTS("Alerts", AppIcons.Bell),
+}
+
+/** The nav bar's buttons (PLAN.md D38). Filters opens a sheet over the map, Settings a screen. */
+private enum class BarItem(val label: String, @DrawableRes val icon: Int, val tab: Tab?) {
+    MAP("Map", AppIcons.Map, Tab.MAP),
+    FILTERS("Filters", AppIcons.Funnel, null),
+    RADIO("Radio", AppIcons.Radio, Tab.RADIO),
+    HISTORY("History", AppIcons.History, Tab.HISTORY),
+    ALERTS("Alerts", AppIcons.Bell, Tab.ALERTS),
+    SETTINGS("Settings", AppIcons.Settings, null),
 }
 
 class MainActivity : ComponentActivity() {
@@ -97,6 +109,8 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     val radioVm: RadioViewModel = viewModel { RadioViewModel(app.settings, app.player) }
     val historyVm: HistoryViewModel = viewModel { HistoryViewModel(app.settings) }
     val nowPlaying by app.player.state.collectAsStateWithLifecycle()
+    val filter by mapVm.filter.collectAsStateWithLifecycle()
+    val filtersOpen by mapVm.filtersOpen.collectAsStateWithLifecycle()
     val showMiniPlayer = nowPlaying.kind != PlayKind.NONE
 
     // Room the floating UI takes at the bottom: the nav bar, plus the mini player when shown.
@@ -123,10 +137,17 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            val selected = if (tab == Tab.MAP && filtersOpen) BarItem.FILTERS else BarItem.entries.first { it.tab == tab }
             FloatingNavBar(
-                items = Tab.entries.map { NavItem(it.label, it.icon) } + NavItem("Settings", AppIcons.Settings),
-                selectedIndex = tab.ordinal,
-                onSelect = { i -> if (i < Tab.entries.size) tab = Tab.entries[i] else showSettings = true },
+                items = BarItem.entries.map { NavItem(it.label, it.icon, dot = it == BarItem.FILTERS && filter.isActive) },
+                selectedIndex = selected.ordinal,
+                onSelect = { i ->
+                    when (val item = BarItem.entries[i]) {
+                        BarItem.FILTERS -> { tab = Tab.MAP; mapVm.setFiltersOpen(true) }
+                        BarItem.SETTINGS -> showSettings = true
+                        else -> tab = item.tab!!
+                    }
+                },
             )
         }
     }
@@ -152,6 +173,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
                         onShowTrack = { track -> mapVm.showHistory(track); tab = Tab.MAP },
                         bottomPadding = barSpace,
                     )
+                    Tab.ALERTS -> AlertsScreen(bottomPadding = barSpace)
                     else -> Scaffold(
                         topBar = { TopAppBar(title = { Text(tab.label) }) },
                         contentWindowInsets = WindowInsets.statusBars,

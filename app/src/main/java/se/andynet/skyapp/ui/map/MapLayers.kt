@@ -25,6 +25,7 @@ import org.maplibre.android.style.layers.PropertyFactory.iconAllowOverlap
 import org.maplibre.android.style.layers.PropertyFactory.iconColor
 import org.maplibre.android.style.layers.PropertyFactory.iconIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.iconImage
+import org.maplibre.android.style.layers.PropertyFactory.iconOpacity
 import org.maplibre.android.style.layers.PropertyFactory.iconRotate
 import org.maplibre.android.style.layers.PropertyFactory.iconRotationAlignment
 import org.maplibre.android.style.layers.PropertyFactory.iconSize
@@ -171,6 +172,7 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             iconIgnorePlacement(true),
             iconSize(iconSizeExpr(settings.iconScale)),
             iconColor(if (dark) "rgba(0,0,0,0.9)" else "rgba(22,26,34,0.85)"),
+            iconOpacity(get("opacity")),
         )
     )
     style.addLayer(
@@ -182,6 +184,7 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             iconIgnorePlacement(true),
             iconSize(iconSizeExpr(settings.iconScale)),
             iconColor(toColor(get("color"))),
+            iconOpacity(get("opacity")),
         )
     )
     style.addLayer(
@@ -211,6 +214,10 @@ fun applySettings(style: Style, settings: AppSettings) {
     style.getLayer(MapIds.LYR_AIRCRAFT_BORDER)?.setProperties(iconSize(iconSizeExpr(settings.iconScale)))
     style.getLayer(MapIds.LYR_LABELS)?.setProperties(textOffset(labelOffset(settings.iconScale)))
 }
+
+/** Aircraft outside the filter when dimming (D40): grey, faint, no label, no trail. */
+const val DIM_COLOR = "#8A909C"
+const val DIM_OPACITY = 0.45f
 
 private const val BASE_ICON_SIZE = 0.5f // bitmap is 2x for sharpness
 private const val BORDER_SUFFIX = "-border"

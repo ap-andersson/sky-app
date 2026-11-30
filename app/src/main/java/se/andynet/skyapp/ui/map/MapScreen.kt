@@ -2,6 +2,8 @@ package se.andynet.skyapp.ui.map
 
 import android.graphics.RectF
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLngBounds
 import se.andynet.skyapp.ui.AppIcons
+import se.andynet.skyapp.ui.FloatingNavBarDefaults
 import se.andynet.skyapp.ui.history.HistoryTrack
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.asPaddingValues
@@ -65,6 +68,8 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
+import se.andynet.skyapp.data.MapFilter
+import se.andynet.skyapp.data.adsb.Aircraft
 import se.andynet.skyapp.ui.theme.isDark
 
 @Composable
@@ -87,6 +92,8 @@ fun MapScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val settings by vm.settings.collectAsStateWithLifecycle()
     val state by vm.state.collectAsStateWithLifecycle()
+    val filter by vm.filter.collectAsStateWithLifecycle()
+    val filtersOpen by vm.filtersOpen.collectAsStateWithLifecycle()
     val dark = isDark(settings.theme)
     var expanded by rememberSaveable { mutableStateOf(false) }
 
@@ -201,13 +208,23 @@ fun MapScreen(
         m.easeCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad, top, pad, bottom), 600)
     }
 
+    // Jump to an aircraft picked in the filter sheet's search.
+    LaunchedEffect(map) {
+        val m = map ?: return@LaunchedEffect
+        vm.focus.collect { hex ->
+            val a = vm.state.value.aircraft.firstOrNull { it.hex == hex } ?: return@collect
+            val zoom = maxOf(m.cameraPosition.zoom, 9.0)
+            m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(a.lat!!, a.lon!!), zoom), 600)
+        }
+    }
+
     LaunchedEffect(style, settings.iconScale) { style?.let { applySettings(it, settings) } }
 
     // Push data to the map whenever state or relevant settings change.
     LaunchedEffect(style) {
         val s = style ?: return@LaunchedEffect
-        combine(vm.state, vm.settings) { st, se -> st to se }
-            .map { (st, se) -> buildFeatures(st, se) }
+        combine(vm.state, vm.settings, vm.filter) { st, se, fi -> Triple(st, se, fi) }
+            .map { (st, se, fi) -> buildFeatures(st, se, fi) }
             .flowOn(Dispatchers.Default)
             .collect { f ->
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_AIRCRAFT)?.setGeoJson(featureCollection(f.aircraft))
@@ -231,11 +248,21 @@ fun MapScreen(
     Box(modifier.fillMaxSize()) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
 
-        if (active) ConnectionWarning(
-            lastSuccessMs = state.lastSuccessMs,
-            error = state.error,
-            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
-        )
+        if (active) Column(
+            Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ConnectionWarning(lastSuccessMs = state.lastSuccessMs, error = state.error)
+            if (filter.isActive && state.historyTrack == null) {
+                val outside = remember(state.aircraft, filter) { state.aircraft.count { !filter.matches(it) } }
+                FilterPill(
+                    outside = outside, dimmed = settings.dimFiltered,
+                    onClick = { vm.setFiltersOpen(true) },
+                    onClear = { vm.setFilter(MapFilter()) },
+                )
+            }
+        }
 
         if (active) state.historyTrack?.let { h ->
             BackHandler { vm.clearHistory() }
@@ -259,6 +286,13 @@ fun MapScreen(
             onShowHistory = { hex -> expanded = false; vm.select(null); onShowHistory(hex) },
         )
         LaunchedEffect(state.selectedHex) { if (state.selectedHex == null) expanded = false }
+        if (filtersOpen) FilterSheet(
+            filter = filter,
+            aircraft = state.aircraft,
+            onChange = vm::setFilter,
+            onJumpTo = { hex -> vm.setFiltersOpen(false); vm.focusOn(hex) },
+            onDismiss = { vm.setFiltersOpen(false) },
+        )
         if (selected != null) {
             if (expanded) BackHandler { expanded = false } else BackHandler { vm.select(null) }
         }
@@ -310,6 +344,30 @@ private fun HistoryBanner(h: HistoryTrack, onClose: () -> Unit, modifier: Modifi
     }
 }
 
+/** Shows that a filter is on and how many aircraft it hides; tap to edit, ✕ to clear. */
+@Composable
+private fun FilterPill(outside: Int, dimmed: Boolean, onClick: () -> Unit, onClear: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(percent = 50),
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = FloatingNavBarDefaults.BackgroundAlpha),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+    ) {
+        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(AppIcons.Funnel), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(
+                "Filter on · $outside " + if (dimmed) "dimmed" else "hidden",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+            IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
+                Icon(painterResource(AppIcons.Close), "Clear filter", Modifier.size(16.dp))
+            }
+        }
+    }
+}
+
 /** Shown only when something is wrong: the server can't be reached, or updates have stopped. */
 @Composable
 private fun ConnectionWarning(lastSuccessMs: Long, error: String?, modifier: Modifier = Modifier) {
@@ -356,6 +414,7 @@ private fun historyFeatures(st: MapUiState, h: HistoryTrack): MapFeatures {
         val cls = AircraftIcons.classify(h.typeCode, null).cls
         addStringProperty("icon", iconId(cls))
         addNumberProperty("size", cls.scale)
+        addNumberProperty("opacity", 1f)
         addStringProperty("color", AltitudeColors.hex(last.alt, last.onGround))
         addStringProperty("label", h.title)
         addBooleanProperty("selected", true)
@@ -383,25 +442,34 @@ private class MapFeatures(
     val gaps: List<Feature> = emptyList(),
 )
 
-private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings): MapFeatures {
+private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings, filter: MapFilter): MapFeatures {
     st.historyTrack?.let { return historyFeatures(st, it) }
-    val aircraft = st.aircraft.map { a ->
+    // The filter (D40): aircraft outside it are left out, or dimmed. The selected one always shows.
+    val shown = ArrayList<Pair<Aircraft, Boolean>>(st.aircraft.size)
+    for (a in st.aircraft) {
+        val match = !filter.isActive || a.hex == st.selectedHex || filter.matches(a)
+        if (match || se.dimFiltered) shown += a to match
+    }
+    // Dimmed ones first, so matching aircraft are drawn on top of them.
+    shown.sortBy { it.second }
+    val aircraft = shown.map { (a, match) ->
         Feature.fromGeometry(Point.fromLngLat(a.lon!!, a.lat!!)).apply {
             addStringProperty("hex", a.hex)
             addNumberProperty("track", a.track ?: 0.0)
             val cls = AircraftIcons.classify(a.typeCode, a.category).cls
             addStringProperty("icon", iconId(cls))
             addNumberProperty("size", cls.scale)
-            addStringProperty("color", AltitudeColors.hex(a.altitude, a.onGround))
-            addStringProperty("label", Fmt.label(a, se.labelFields, st.routeOf(a)))
+            addStringProperty("color", if (match) AltitudeColors.hex(a.altitude, a.onGround) else DIM_COLOR)
+            addNumberProperty("opacity", if (match) 1f else DIM_OPACITY)
+            addStringProperty("label", if (match) Fmt.label(a, se.labelFields, st.routeOf(a)) else "")
             addBooleanProperty("selected", a.hex == st.selectedHex)
         }
     }
     val trails = ArrayList<Feature>()
     val gaps = ArrayList<Feature>()
-    // Only trails of aircraft on the map: one that has left (or whose position went stale)
-    // loses its trail at once instead of leaving a line without a plane.
-    val onMap = st.aircraft.mapTo(HashSet()) { it.hex }
+    // Only trails of matching aircraft on the map: one that has left (or whose position went
+    // stale) loses its trail at once instead of leaving a line without a plane.
+    val onMap = shown.filter { it.second }.mapTo(HashSet()) { it.first.hex }
     if (se.trailSeconds > 0) st.trails.forEach { (hex, pts) ->
         if (hex != st.selectedHex && hex in onMap) trailFeatures(pts, trails, gaps)
     }
