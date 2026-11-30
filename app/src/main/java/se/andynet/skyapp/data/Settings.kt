@@ -37,6 +37,8 @@ object Defaults {
     const val ADSB_URL = "https://adsb.andynet.se"
     const val AIRBAND_URL = "https://airband.andynet.se"
     const val HISTORY_URL = "https://skyhistory.eu"
+    /** sky-alert's public sync-key API (PLAN.md D34). */
+    const val ALERTS_URL = "https://alerts.andynet.se"
     const val ICON_SCALE = 1.0f
     const val TRAIL_SECONDS = 90
     const val MAX_TRAIL_SECONDS = 300
@@ -61,6 +63,23 @@ data class AppSettings(
     val headingLineMinutes: Int = 0,
     /** Aircraft outside the map filter: dimmed (grey, no label) instead of hidden. PLAN.md D40. */
     val dimFiltered: Boolean = false,
+    val alertsUrl: String = Defaults.ALERTS_URL,
+)
+
+/**
+ * This device's push registration (PLAN.md D35): the UnifiedPush endpoint and Web Push keys
+ * from the connector, and the device id sky-alert gave it. [wanted] is whether the user
+ * turned notifications on here.
+ */
+data class PushState(
+    val wanted: Boolean = false,
+    val endpoint: String? = null,
+    val pubKey: String? = null,
+    val auth: String? = null,
+    val deviceId: String? = null,
+    /** The sync key the device is registered under (to move it when the key changes). */
+    val registeredKey: String? = null,
+    val error: String? = null,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -81,6 +100,15 @@ class SettingsRepository(private val context: Context) {
         val DIM_FILTERED = booleanPreferencesKey("dim_filtered")
         val MAP_FILTER = stringPreferencesKey("map_filter")
         val SAVED_FILTERS = stringPreferencesKey("saved_filters")
+        val ALERTS_URL = stringPreferencesKey("alerts_url")
+        val SYNC_KEY = stringPreferencesKey("sync_key")
+        val PUSH_WANTED = booleanPreferencesKey("push_wanted")
+        val PUSH_ENDPOINT = stringPreferencesKey("push_endpoint")
+        val PUSH_PUBKEY = stringPreferencesKey("push_pubkey")
+        val PUSH_AUTH = stringPreferencesKey("push_auth")
+        val PUSH_DEVICE_ID = stringPreferencesKey("push_device_id")
+        val PUSH_REGISTERED_KEY = stringPreferencesKey("push_registered_key")
+        val PUSH_ERROR = stringPreferencesKey("push_error")
     }
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -102,6 +130,7 @@ class SettingsRepository(private val context: Context) {
         showGroundObjects = this[Keys.SHOW_GROUND_OBJECTS] ?: false,
         headingLineMinutes = (this[Keys.HEADING_LINE_MINUTES] ?: 0).takeIf { it in Defaults.HEADING_LINE_MINUTES } ?: 0,
         dimFiltered = this[Keys.DIM_FILTERED] ?: false,
+        alertsUrl = this[Keys.ALERTS_URL] ?: Defaults.ALERTS_URL,
     )
 
     suspend fun setTheme(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME] = mode.name }
@@ -109,9 +138,10 @@ class SettingsRepository(private val context: Context) {
     suspend fun setAdsbUrl(url: String) = context.dataStore.edit { it[Keys.ADSB_URL] = url.cleanUrl() }
     suspend fun setAirbandUrl(url: String) = context.dataStore.edit { it[Keys.AIRBAND_URL] = url.cleanUrl() }
     suspend fun setHistoryUrl(url: String) = context.dataStore.edit { it[Keys.HISTORY_URL] = url.cleanUrl() }
+    suspend fun setAlertsUrl(url: String) = context.dataStore.edit { it[Keys.ALERTS_URL] = url.cleanUrl() }
 
     suspend fun resetUrls() = context.dataStore.edit {
-        it.remove(Keys.ADSB_URL); it.remove(Keys.AIRBAND_URL); it.remove(Keys.HISTORY_URL)
+        it.remove(Keys.ADSB_URL); it.remove(Keys.AIRBAND_URL); it.remove(Keys.HISTORY_URL); it.remove(Keys.ALERTS_URL)
     }
 
     suspend fun setIconScale(scale: Float) = context.dataStore.edit { it[Keys.ICON_SCALE] = scale }
@@ -177,6 +207,51 @@ class SettingsRepository(private val context: Context) {
     suspend fun deleteSavedFilter(id: String) = context.dataStore.edit { p ->
         val list = p[Keys.SAVED_FILTERS]?.let { SavedFilter.decodeList(it) }.orEmpty()
         p[Keys.SAVED_FILTERS] = SavedFilter.encodeList(list.filter { it.id != id })
+    }
+
+    /**
+     * The sync key (PLAN.md D34), made on first use: 128 random bits as base64url. It works
+     * like a password for this device's alerts; the same key on another device shares them.
+     */
+    val syncKey: Flow<String?> = context.dataStore.data.map { it[Keys.SYNC_KEY] }
+
+    suspend fun ensureSyncKey(): String {
+        var key = ""
+        context.dataStore.edit { p ->
+            key = p[Keys.SYNC_KEY] ?: SyncKeys.generate().also { p[Keys.SYNC_KEY] = it }
+        }
+        return key
+    }
+
+    suspend fun setSyncKey(key: String) = context.dataStore.edit { it[Keys.SYNC_KEY] = key.trim() }
+
+    val push: Flow<PushState> = context.dataStore.data.map { p ->
+        PushState(
+            wanted = p[Keys.PUSH_WANTED] ?: false,
+            endpoint = p[Keys.PUSH_ENDPOINT], pubKey = p[Keys.PUSH_PUBKEY], auth = p[Keys.PUSH_AUTH],
+            deviceId = p[Keys.PUSH_DEVICE_ID], registeredKey = p[Keys.PUSH_REGISTERED_KEY], error = p[Keys.PUSH_ERROR],
+        )
+    }
+
+    suspend fun setPushWanted(on: Boolean) = context.dataStore.edit { it[Keys.PUSH_WANTED] = on }
+
+    suspend fun setPushEndpoint(endpoint: String?, pubKey: String?, auth: String?) = context.dataStore.edit { p ->
+        if (endpoint == null) {
+            p.remove(Keys.PUSH_ENDPOINT); p.remove(Keys.PUSH_PUBKEY); p.remove(Keys.PUSH_AUTH)
+        } else {
+            p[Keys.PUSH_ENDPOINT] = endpoint
+            if (pubKey != null) p[Keys.PUSH_PUBKEY] = pubKey else p.remove(Keys.PUSH_PUBKEY)
+            if (auth != null) p[Keys.PUSH_AUTH] = auth else p.remove(Keys.PUSH_AUTH)
+        }
+    }
+
+    suspend fun setPushRegistered(deviceId: String?, key: String?) = context.dataStore.edit { p ->
+        if (deviceId == null) p.remove(Keys.PUSH_DEVICE_ID) else p[Keys.PUSH_DEVICE_ID] = deviceId
+        if (key == null) p.remove(Keys.PUSH_REGISTERED_KEY) else p[Keys.PUSH_REGISTERED_KEY] = key
+    }
+
+    suspend fun setPushError(error: String?) = context.dataStore.edit { p ->
+        if (error == null) p.remove(Keys.PUSH_ERROR) else p[Keys.PUSH_ERROR] = error
     }
 
     suspend fun clearUnknownTypes() = context.dataStore.edit { it.remove(Keys.UNKNOWN_TYPES) }

@@ -91,6 +91,8 @@ fun AircraftSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onShowHistory: (String) -> Unit = {},
+    /** "Alert" button: make an alert rule for this aircraft. */
+    onCreateAlert: (Aircraft) -> Unit = {},
 ) {
     // Keep showing the last aircraft while the sheet slides away.
     var shown by remember { mutableStateOf<Aircraft?>(null) }
@@ -184,7 +186,7 @@ fun AircraftSheet(
                             .padding(bottom = with(density) { navInset.toDp() } + 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        SheetBody(a, route, photo, onShowHistory = { onShowHistory(a.hex) })
+                        SheetBody(a, route, photo, onShowHistory = { onShowHistory(a.hex) }, onCreateAlert = { onCreateAlert(a) })
                     }
                 }
             }
@@ -232,7 +234,7 @@ private fun SheetHeader(a: Aircraft, route: Route?, photo: Photo?, thumbAlpha: F
 }
 
 @Composable
-private fun SheetBody(a: Aircraft, route: Route?, photo: Photo?, onShowHistory: () -> Unit) {
+private fun SheetBody(a: Aircraft, route: Route?, photo: Photo?, onShowHistory: () -> Unit, onCreateAlert: () -> Unit) {
     val r = a.raw
     fun n(k: String) = r.num(k)
     fun s(k: String) = r.str(k)
@@ -256,10 +258,15 @@ private fun SheetBody(a: Aircraft, route: Route?, photo: Photo?, onShowHistory: 
 
     route?.takeIf { it.airports.size >= 2 }?.let { RouteBox(it) }
 
-    if (!a.hex.startsWith("~")) {
-        FilledTonalButton(onClick = onShowHistory, modifier = Modifier.fillMaxWidth()) {
+    // Non-ICAO addresses (~…) are made up by the feeder: no history, and no point alerting on them.
+    if (!a.hex.startsWith("~")) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilledTonalButton(onClick = onShowHistory, modifier = Modifier.weight(1f)) {
             Icon(painterResource(AppIcons.History), null, Modifier.size(18.dp))
             Text("Past flights", Modifier.padding(start = 8.dp))
+        }
+        FilledTonalButton(onClick = onCreateAlert, modifier = Modifier.weight(1f)) {
+            Icon(painterResource(AppIcons.Bell), null, Modifier.size(18.dp))
+            Text("Alert me", Modifier.padding(start = 8.dp))
         }
     }
 

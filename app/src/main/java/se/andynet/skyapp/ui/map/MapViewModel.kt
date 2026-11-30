@@ -61,6 +61,8 @@ data class MapUiState(
     val lastSuccessMs: Long = 0,
     val error: String? = null,
     val totalAircraft: Int = 0,
+    /** A short message shown over the map, e.g. when an alert's aircraft can't be found. */
+    val notice: String? = null,
 ) {
     val selected: Aircraft? get() = selectedHex?.let { h -> aircraft.firstOrNull { it.hex == h } }
 
@@ -217,6 +219,16 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
                 totalAircraft = list.size,
             )
         }
+        pendingFocus?.let { (hex, until) ->
+            when {
+                visible.any { it.hex == hex } -> { pendingFocus = null; focusOn(hex) }
+                System.currentTimeMillis() > until -> {
+                    pendingFocus = null
+                    val who = list.firstOrNull { it.hex == hex }?.let { it.registration ?: it.callsign } ?: hex.uppercase()
+                    _state.update { it.copy(notice = "$who isn't on the map right now (no position)") }
+                }
+            }
+        }
     }
 
     /** Notes types the icon table doesn't know (PLAN.md D33); saved at most every 30 s. */
@@ -328,6 +340,20 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     fun setFilterEnabled(f: SavedFilter, on: Boolean) {
         viewModelScope.launch { settingsRepo.putSavedFilter(f.copy(enabled = on)) }
     }
+
+    /** An aircraft to select once it shows up on the map (from a notification), and until when. */
+    private var pendingFocus: Pair<String, Long>? = null
+
+    /**
+     * Selects [hex] and moves the map to it on the next poll, or as soon as it shows up within
+     * 20 s. Always waits for a fresh poll: while the map was hidden its data is old, and the
+     * plane may have moved on or left. If it doesn't show up, the map says so.
+     */
+    fun focusWhenSeen(hex: String) {
+        pendingFocus = hex.lowercase() to System.currentTimeMillis() + 20_000
+    }
+
+    fun clearNotice() = _state.update { it.copy(notice = null) }
 
     /** Selects an aircraft and moves the map to it. */
     fun focusOn(hex: String) {

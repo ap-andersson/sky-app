@@ -83,6 +83,8 @@ fun MapScreen(
     navBar: @Composable BoxScope.() -> Unit = {},
     /** "Past flights" in the aircraft sheet: open History for this hex. */
     onShowHistory: (String) -> Unit = {},
+    /** "Alert me" in the aircraft sheet. */
+    onCreateAlert: (Aircraft) -> Unit = {},
     /**
      * False while another tab or Settings covers the map (PLAN.md D27). The map stays alive
      * (no reload) but stops polling and rendering, and hides its overlays and Back handling.
@@ -257,6 +259,18 @@ fun MapScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ConnectionWarning(lastSuccessMs = state.lastSuccessMs, error = state.error)
+            state.notice?.let { msg ->
+                LaunchedEffect(msg) { delay(6000); vm.clearNotice() }
+                Surface(
+                    onClick = vm::clearNotice,
+                    shape = RoundedCornerShape(percent = 50),
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = FloatingNavBarDefaults.BackgroundAlpha),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                ) {
+                    Text(msg, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+                }
+            }
             if (activeFilter.isActive && state.historyTrack == null) {
                 val outside = remember(state.aircraft, activeFilter) { state.aircraft.count { !activeFilter.matches(it, state.routeOf(it)) } }
                 FilterPill(
@@ -287,6 +301,7 @@ fun MapScreen(
             onExpandedChange = { expanded = it },
             onDismiss = { vm.select(null); expanded = false },
             onShowHistory = { hex -> expanded = false; vm.select(null); onShowHistory(hex) },
+            onCreateAlert = onCreateAlert,
         )
         LaunchedEffect(state.selectedHex) { if (state.selectedHex == null) expanded = false }
         if (filtersOpen) FilterSheet(

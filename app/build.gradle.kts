@@ -60,6 +60,7 @@ dependencies {
     implementation(libs.maplibre.android)
     implementation(libs.okhttp)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.unifiedpush.connector)
     debugImplementation(libs.androidx.ui.tooling)
     testImplementation(libs.junit)
 }

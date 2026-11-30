@@ -27,6 +27,13 @@ import se.andynet.skyapp.ui.MiniPlayer
 import se.andynet.skyapp.ui.MiniPlayerDefaults
 import se.andynet.skyapp.ui.radio.RadioScreen
 import se.andynet.skyapp.ui.alerts.AlertsScreen
+import se.andynet.skyapp.ui.alerts.AlertsViewModel
+import se.andynet.skyapp.ui.alerts.AlertEditor
+import se.andynet.skyapp.push.AlertNotifications
+import android.content.Intent
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import se.andynet.skyapp.ui.history.HistoryScreen
 import se.andynet.skyapp.ui.history.HistoryViewModel
 import se.andynet.skyapp.ui.radio.RadioViewModel
@@ -81,9 +88,23 @@ private enum class BarItem(val label: String, @DrawableRes val icon: Int, val ta
 }
 
 class MainActivity : ComponentActivity() {
+    /** An aircraft to show on the map, from a tapped alert notification. */
+    private val focusRequests = MutableStateFlow<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        intent?.getStringExtra(AlertNotifications.EXTRA_FOCUS_HEX)?.let { focusRequests.value = it }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val repo = (application as SkyApp).settings
+        handleIntent(intent)
+        lifecycleScope.launch { (application as SkyApp).push.refresh() }
         setContent {
             val settings by repo.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
             val dark = isDark(settings.theme)
@@ -93,7 +114,7 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
             SkyTheme(settings.theme) {
-                AppRoot(settings, repo)
+                AppRoot(settings, repo, focusRequests)
             }
         }
     }
@@ -101,7 +122,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.SettingsRepository) {
+private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.SettingsRepository, focusRequests: MutableStateFlow<String?>) {
     var tab by rememberSaveable { mutableStateOf(Tab.MAP) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
@@ -109,6 +130,19 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     val mapVm: MapViewModel = viewModel { MapViewModel(app.settings) }
     val radioVm: RadioViewModel = viewModel { RadioViewModel(app.settings, app.player) }
     val historyVm: HistoryViewModel = viewModel { HistoryViewModel(app.settings) }
+    val alertsVm: AlertsViewModel = viewModel { AlertsViewModel(app) }
+    val alertEditing by alertsVm.editing.collectAsStateWithLifecycle()
+
+    // A tapped alert notification: show that aircraft on the map.
+    LaunchedEffect(Unit) {
+        focusRequests.collect { hex ->
+            if (hex != null) {
+                showSettings = false; tab = Tab.MAP
+                mapVm.focusWhenSeen(hex)
+                focusRequests.value = null
+            }
+        }
+    }
     val nowPlaying by app.player.state.collectAsStateWithLifecycle()
     val activeFilter by mapVm.activeFilter.collectAsStateWithLifecycle()
     val editingFilter by mapVm.editing.collectAsStateWithLifecycle()
@@ -164,6 +198,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
             bottomInset = barSpace,
             navBar = navBar,
             onShowHistory = { hex -> historyVm.openAircraft(hex); tab = Tab.HISTORY },
+            onCreateAlert = { a -> alertsVm.newFor(a) },
             active = mapActive,
         )
 
@@ -175,7 +210,9 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
                         onShowTrack = { track -> mapVm.showHistory(track); tab = Tab.MAP },
                         bottomPadding = barSpace,
                     )
-                    Tab.ALERTS -> AlertsScreen(bottomPadding = barSpace)
+                    Tab.ALERTS -> AlertsScreen(alertsVm, bottomPadding = barSpace, onShowOnMap = { hex ->
+                        tab = Tab.MAP; mapVm.focusWhenSeen(hex)
+                    })
                     else -> Scaffold(
                         topBar = { TopAppBar(title = { Text(tab.label) }) },
                         contentWindowInsets = WindowInsets.statusBars,
@@ -202,8 +239,15 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
                     initial = f,
                     isNew = mapVm.savedFilters.value.none { it.id == f.id },
                     mapVm = mapVm,
+                    onMakeAlert = { name, node -> alertsVm.newFrom(name, node) },
                 )
             }
+        }
+
+        // The alert editor (from Alerts, a filter, or "Alert me" on an aircraft), over everything.
+        if (alertEditing != null) {
+            BackHandler { alertsVm.closeEditor() }
+            CoverScreen { AlertEditor(alertsVm, mapVm) }
         }
 
         if (showSettings) {

@@ -62,16 +62,55 @@ import se.andynet.skyapp.data.rules.RuleText
 import se.andynet.skyapp.data.rules.Rules
 import se.andynet.skyapp.ui.AppIcons
 
+/** The rule editor for a saved filter (PLAN.md D41). "Make alert" turns it into an alert rule. */
+@Composable
+fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel, onMakeAlert: (String, Node) -> Unit) {
+    RuleEditor(
+        key = initial.id,
+        title = if (isNew) "New filter" else "Edit filter",
+        initialName = initial.name,
+        initialMatch = initial.match,
+        isNew = isNew,
+        mapVm = mapVm,
+        what = "Show aircraft matching",
+        onBack = mapVm::closeEditor,
+        onDelete = if (isNew) null else ({ mapVm.deleteFilter(initial.id) }),
+        onSave = { name, node -> mapVm.saveFilter(initial.copy(name = name, match = node)) },
+        extraActions = { name, node ->
+            IconButton(onClick = { node?.let { onMakeAlert(name, it) } }, enabled = node != null) {
+                Icon(painterResource(AppIcons.Bell), "Make an alert from this filter", Modifier.size(20.dp))
+            }
+        },
+    )
+}
+
 /**
- * Rule editor for a saved filter (PLAN.md D41): the root group plus one level of subgroups,
- * with every sky-alert field. Shows live how many aircraft on the map match.
+ * Edits a rule in sky-alert's format: the root group plus one level of subgroups, with every
+ * sky-alert field (PLAN.md D36/D41). Shows live how many aircraft on the map match. Used for
+ * saved filters and for alerts; [extra] adds fields under the name (e.g. notification settings).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel) {
-    var name by rememberSaveable(initial.id) { mutableStateOf(initial.name) }
-    val parsed = remember(initial.id) { Drafts.fromNode(initial.match) }
-    var root by remember(initial.id) {
+fun RuleEditor(
+    key: String,
+    title: String,
+    initialName: String,
+    initialMatch: Node,
+    isNew: Boolean,
+    mapVm: MapViewModel,
+    what: String,
+    onBack: () -> Unit,
+    onDelete: (() -> Unit)?,
+    onSave: (String, Node) -> Unit,
+    saving: Boolean = false,
+    message: String? = null,
+    extra: @Composable () -> Unit = {},
+    /** Extra top-bar actions; get the current name and the rule (null while invalid). */
+    extraActions: @Composable (String, Node?) -> Unit = { _, _ -> },
+) {
+    var name by rememberSaveable(key) { mutableStateOf(initialName) }
+    val parsed = remember(key) { Drafts.fromNode(initialMatch) }
+    var root by remember(key) {
         mutableStateOf(parsed?.takeIf { it.items.isNotEmpty() } ?: GroupDraft(items = listOf(CondDraft())))
     }
     val state by mapVm.state.collectAsStateWithLifecycle()
@@ -95,18 +134,19 @@ fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (isNew) "New filter" else "Edit filter") },
+                title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = mapVm::closeEditor) { Icon(painterResource(AppIcons.Back), "Back") }
+                    IconButton(onClick = onBack) { Icon(painterResource(AppIcons.Back), "Back") }
                 },
                 actions = {
-                    if (!isNew) IconButton(onClick = { mapVm.deleteFilter(initial.id) }) {
-                        Icon(painterResource(AppIcons.Trash), "Delete filter", Modifier.size(20.dp))
+                    extraActions(name.trim(), if (canSave && error == null) node else null)
+                    if (onDelete != null) IconButton(onClick = onDelete, enabled = !saving) {
+                        Icon(painterResource(AppIcons.Trash), "Delete", Modifier.size(20.dp))
                     }
                     TextButton(
-                        onClick = { mapVm.saveFilter(initial.copy(name = name.trim(), match = node)) },
-                        enabled = canSave && error == null && name.isNotBlank(),
-                    ) { Text("Save") }
+                        onClick = { onSave(name.trim(), node) },
+                        enabled = canSave && error == null && name.isNotBlank() && !saving,
+                    ) { Text(if (saving) "Saving…" else "Save") }
                 },
             )
         },
@@ -123,15 +163,17 @@ fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel) {
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
                 label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
+            extra()
 
             if (!canSave) {
                 Text(
-                    "This rule nests deeper than the app's editor handles. It still works as a filter; edit it in sky-alert.",
+                    "This rule nests deeper than the app's editor handles. It still works; edit it in sky-alert.",
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
                 )
                 return@Column
@@ -148,7 +190,7 @@ fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel) {
             )
 
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Show aircraft matching", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(what, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                 ModeSelector(root.mode) { root = root.copy(mode = it) }
             }
 

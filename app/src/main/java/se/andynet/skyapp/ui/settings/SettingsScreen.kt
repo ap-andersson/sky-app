@@ -98,10 +98,13 @@ fun SettingsScreen(settings: AppSettings, repo: SettingsRepository, onBack: () -
 
             MapSettings(settings, repo)
 
+            AlertSettings(repo)
+
             Text("Servers", style = MaterialTheme.typography.titleMedium)
             UrlField("ADS-B (tar1090 / ultrafeeder)", settings.adsbUrl) { scope.launch { repo.setAdsbUrl(it) } }
             UrlField("Airband hub", settings.airbandUrl) { scope.launch { repo.setAirbandUrl(it) } }
             UrlField("Sky History", settings.historyUrl) { scope.launch { repo.setHistoryUrl(it) } }
+            UrlField("Alerts (sky-alert)", settings.alertsUrl) { scope.launch { repo.setAlertsUrl(it) } }
             TextButton(onClick = { scope.launch { repo.resetUrls() } }) { Text("Reset servers to defaults") }
         }
     }
@@ -287,4 +290,78 @@ private fun UrlField(label: String, value: String, onSave: (String) -> Unit) {
             if (text.trim().trimEnd('/') != value) TextButton(onClick = { onSave(text) }) { Text("Save") }
         },
     )
+}
+
+/**
+ * The sync key (PLAN.md D34): shown, copied, replaced by one from another device, or made
+ * anew. A change moves this device's notifications to the new key's alerts.
+ */
+@Composable
+private fun AlertSettings(repo: SettingsRepository) {
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val app = context.applicationContext as se.andynet.skyapp.SkyApp
+    val key by repo.syncKey.collectAsStateWithLifecycle(initialValue = null)
+    var editing by remember { mutableStateOf(false) }
+    var confirmNew by remember { mutableStateOf(false) }
+
+    Text("Alerts", style = MaterialTheme.typography.titleMedium)
+    Text("Sync key", style = MaterialTheme.typography.bodyMedium)
+    Text(
+        key ?: "Made when you first use Alerts",
+        fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge,
+    )
+    Text(
+        "Your alerts belong to this key; there are no accounts. Put the same key on another device (or after a " +
+            "reinstall) to share the alerts. Anyone with the key can see and change them, so keep it private.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = {
+            key?.let {
+                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Sync key", it))
+            }
+        }, enabled = key != null) { Text("Copy") }
+        TextButton(onClick = { editing = true }) { Text("Use another key") }
+        TextButton(onClick = { confirmNew = true }) { Text("New key") }
+    }
+
+    fun use(newKey: String) = scope.launch {
+        repo.setSyncKey(newKey)
+        app.push.syncDevice()
+    }
+
+    if (editing) {
+        var text by remember { mutableStateOf("") }
+        val valid = se.andynet.skyapp.data.SyncKeys.isValid(text)
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text("Use another sync key") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Paste the key from your other device. This device then shows and gets that key's alerts.")
+                    OutlinedTextField(
+                        value = text, onValueChange = { text = it.trim() }, singleLine = true,
+                        label = { Text("Sync key") }, isError = text.isNotEmpty() && !valid,
+                        supportingText = if (text.isNotEmpty() && !valid) {
+                            { Text("22–128 characters: letters, digits, - and _") }
+                        } else null,
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { use(text); editing = false }, enabled = valid) { Text("Use") } },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } },
+        )
+    }
+    if (confirmNew) {
+        AlertDialog(
+            onDismissRequest = { confirmNew = false },
+            title = { Text("Make a new sync key?") },
+            text = { Text("This device switches to a new, empty set of alerts. The old ones stay on the server under the old key; copy it first if you want to go back.") },
+            confirmButton = {
+                TextButton(onClick = { use(se.andynet.skyapp.data.SyncKeys.generate()); confirmNew = false }) { Text("New key") }
+            },
+            dismissButton = { TextButton(onClick = { confirmNew = false }) { Text("Cancel") } },
+        )
+    }
 }

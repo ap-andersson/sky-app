@@ -41,6 +41,27 @@ object Http {
         }
     }
 
+    /**
+     * Sends [method] with an optional JSON [body]. On a non-2xx answer, throws [HttpError] with
+     * the server's `{"error": "..."}` message when there is one.
+     */
+    suspend fun send(method: String, url: String, body: String? = null): String = withContext(Dispatchers.IO) {
+        val rb = body?.toRequestBody("application/json".toMediaType())
+            ?: if (method == "POST" || method == "PUT") "{}".toRequestBody("application/json".toMediaType()) else null
+        val req = Request.Builder().url(url).method(method, rb).build()
+        client.newCall(req).execute().use { resp ->
+            val text = resp.body.string()
+            if (!resp.isSuccessful) {
+                val msg = runCatching {
+                    (json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject)
+                        ?.get("error")?.let { (it as kotlinx.serialization.json.JsonPrimitive).content }
+                }.getOrNull()
+                throw HttpError(resp.code, msg ?: "HTTP ${resp.code}")
+            }
+            text
+        }
+    }
+
     /** Like [getText], but returns null on 404 instead of throwing. */
     suspend fun getTextOrNull(url: String): String? = withContext(Dispatchers.IO) {
         client.newCall(Request.Builder().url(url).build()).execute().use { resp ->
@@ -58,3 +79,6 @@ object Http {
         }
     }
 }
+
+/** A non-2xx answer; [message] is the server's own explanation when it gave one. */
+class HttpError(val code: Int, message: String) : IOException(message)
