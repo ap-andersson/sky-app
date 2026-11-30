@@ -29,10 +29,39 @@ type Server struct {
 	Store   *store.Store
 	Monitor *monitor.Monitor
 	UI      fs.FS // the contents of web/dist; may be empty
+	// AdminViaProxy lets the web UI and admin API answer requests that came through a
+	// reverse proxy. Off by default: only /api/v1/ (the sync-key API) is meant to be public,
+	// and the admin side has no auth (D6).
+	AdminViaProxy bool
+	// Limits for the sync-key API; zero values get defaults.
+	Limits KeyLimits
+
+	keyAPI *keyAPI
 }
 
-// Handler returns the routes.
+// Handler returns the routes: the public sync-key API under /api/v1/, and the admin API
+// and UI (LAN only) for everything else.
 func (s *Server) Handler() http.Handler {
+	top := http.NewServeMux()
+	top.Handle("/api/v1/", s.v1())
+	top.Handle("/", s.lanOnly(guard(s.admin())))
+	return top
+}
+
+// lanOnly refuses requests that came through a reverse proxy (they carry
+// X-Forwarded-For), unless AdminViaProxy is set. A second line of defence behind the
+// proxy's own path rule.
+func (s *Server) lanOnly(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !s.AdminViaProxy && (r.Header.Get("X-Forwarded-For") != "" || r.Header.Get("X-Forwarded-Host") != "" || r.Header.Get("Forwarded") != "") {
+			http.NotFound(w, r)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) admin() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/status", s.status)
 	mux.HandleFunc("GET /api/fields", s.fields)
@@ -57,7 +86,7 @@ func (s *Server) Handler() http.Handler {
 		writeErr(w, http.StatusNotFound, "no such endpoint")
 	})
 	mux.Handle("/", s.spa())
-	return guard(mux)
+	return mux
 }
 
 // guard requires a JSON body type on requests that change things. There is no auth yet

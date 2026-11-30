@@ -68,6 +68,9 @@ type Rule struct {
 	Area    string  `json:"area,omitempty"`    // id of a saved area in the library (instead of Region)
 	Match   Node    `json:"match"`
 	Notify  Notify  `json:"notify"`
+	// Owner is the hash of the sync key the rule belongs to (sky-app, D14), or "" for a
+	// web rule made in this UI. Never sent to clients.
+	Owner string `json:"-"`
 }
 
 // IsEnabled reports whether the rule is on; rules are on unless explicitly disabled.

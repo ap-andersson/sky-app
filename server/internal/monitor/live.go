@@ -152,7 +152,8 @@ func (m *Monitor) refreshLive(now time.Time, snap *aircraft.Snapshot, rs []*rule
 }
 
 func deleteMsg(m notify.Message) notify.Message {
-	return notify.Message{Topic: m.Topic, SequenceID: m.SequenceID, Title: m.Title, Delete: true, Update: true}
+	return notify.Message{Topic: m.Topic, SequenceID: m.SequenceID, Title: m.Title, Delete: true, Update: true,
+		Owner: m.Owner, Hex: m.Hex, RuleID: m.RuleID}
 }
 
 // format is notify.Format plus what the monitor adds: sequence id and icon.

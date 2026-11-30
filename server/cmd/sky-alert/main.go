@@ -20,6 +20,12 @@
 //	SKYALERT_MAP_STYLE_DARK / SKYALERT_MAP_STYLE_LIGHT  MapLibre style URLs for the region
 //	                        map (default OpenFreeMap's dark and positron styles)
 //	SKYALERT_DRY_RUN        true to log notifications instead of sending them
+//	SKYALERT_PUSH           false to turn off Web Push for sky-app sync keys (default true).
+//	                        The VAPID key pair is made once and kept in $SKYALERT_DATA_DIR/vapid.json
+//	SKYALERT_PUSH_CONTACT   contact in the VAPID token (default the project's GitHub URL)
+//	SKYALERT_KEY_IDLE_DAYS  delete sync keys without devices unused this long (default 180, 0 = never)
+//	SKYALERT_ADMIN_VIA_PROXY true to serve the web UI and admin API to requests that came
+//	                        through a reverse proxy. Off by default: only /api/v1/ is public.
 //	SKYALERT_LOG_LEVEL      debug, info, warn or error (default info)
 //
 // Flags:
@@ -31,6 +37,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -52,6 +59,8 @@ import (
 	"github.com/ap-andersson/sky-alert/internal/rules"
 	"github.com/ap-andersson/sky-alert/internal/store"
 	"github.com/ap-andersson/sky-alert/web"
+
+	webpush "github.com/SherClockHolmes/webpush-go"
 )
 
 func main() {
@@ -93,6 +102,10 @@ type config struct {
 	listen    string
 	rulesFile string
 	token     string
+
+	push          bool
+	pushContact   string
+	adminViaProxy bool
 }
 
 func loadConfig() (*config, error) {
@@ -147,6 +160,18 @@ func loadConfig() (*config, error) {
 	if c.Routes != nil {
 		c.Routes.MaxSeen = c.MaxSeen
 	}
+	if c.push, err = strconv.ParseBool(env("SKYALERT_PUSH", "true")); err != nil {
+		return nil, errors.New("SKYALERT_PUSH must be true or false")
+	}
+	c.pushContact = env("SKYALERT_PUSH_CONTACT", "https://github.com/ap-andersson/sky-alert")
+	if c.adminViaProxy, err = strconv.ParseBool(env("SKYALERT_ADMIN_VIA_PROXY", "false")); err != nil {
+		return nil, errors.New("SKYALERT_ADMIN_VIA_PROXY must be true or false")
+	}
+	idle, err := envInt("SKYALERT_KEY_IDLE_DAYS", 180)
+	if err != nil {
+		return nil, err
+	}
+	c.KeyIdle = time.Duration(idle) * 24 * time.Hour
 	return c, nil
 }
 
@@ -250,6 +275,28 @@ func run() error {
 	if err := mon.LoadRules(ctx); err != nil {
 		return err
 	}
+	if cfg.push {
+		pub, priv, err := loadVAPID(filepath.Join(cfg.dataDir, "vapid.json"))
+		if err != nil {
+			return err
+		}
+		mon.SetPusher(&notify.Pusher{
+			VAPIDPublic: pub, VAPIDPrivate: priv, Subscriber: cfg.pushContact,
+			Devices: func(ctx context.Context, owner string) ([]notify.PushDevice, error) {
+				ds, err := st.Devices(ctx, owner)
+				out := make([]notify.PushDevice, len(ds))
+				for i, d := range ds {
+					out[i] = notify.PushDevice{ID: d.ID, Endpoint: d.Endpoint, P256dh: d.P256dh, Auth: d.Auth}
+				}
+				return out, err
+			},
+			Gone: func(ctx context.Context, id string) {
+				if err := st.DeleteDeviceByID(ctx, id); err != nil {
+					slog.Error("removing device", "err", err)
+				}
+			},
+		})
+	}
 
 	if *once {
 		mon.PollOnce(ctx)
@@ -271,7 +318,7 @@ func run() error {
 	}
 	srv := &http.Server{
 		Addr:              cfg.listen,
-		Handler:           (&api.Server{Store: st, Monitor: mon, UI: ui}).Handler(),
+		Handler:           (&api.Server{Store: st, Monitor: mon, UI: ui, AdminViaProxy: cfg.adminViaProxy}).Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	go func() {
@@ -282,7 +329,7 @@ func run() error {
 	}()
 
 	slog.Info("sky-alert started", "listen", cfg.listen, "source", cfg.SourceURL, "ntfy", cfg.NtfyURL,
-		"dry_run", cfg.DryRun, "home_set", cfg.Home != nil)
+		"dry_run", cfg.DryRun, "home_set", cfg.Home != nil, "push", cfg.push, "admin_via_proxy", cfg.adminViaProxy)
 	monDone := make(chan struct{})
 	go func() {
 		defer close(monDone)
@@ -296,4 +343,33 @@ func run() error {
 	<-monDone
 	slog.Info("stopped")
 	return nil
+}
+
+// loadVAPID reads the Web Push (VAPID) key pair, making and saving one on first start.
+// Keep the file: devices registered with a public key expect messages signed with it.
+func loadVAPID(path string) (pub, priv string, err error) {
+	var k struct {
+		Public  string `json:"public"`
+		Private string `json:"private"`
+	}
+	data, err := os.ReadFile(path)
+	switch {
+	case err == nil:
+		if err := json.Unmarshal(data, &k); err != nil || k.Public == "" || k.Private == "" {
+			return "", "", fmt.Errorf("%s: not a VAPID key file", path)
+		}
+		return k.Public, k.Private, nil
+	case !errors.Is(err, os.ErrNotExist):
+		return "", "", err
+	}
+	k.Private, k.Public, err = webpush.GenerateVAPIDKeys()
+	if err != nil {
+		return "", "", err
+	}
+	data, _ = json.MarshalIndent(k, "", "  ")
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		return "", "", err
+	}
+	slog.Info("made a new VAPID key pair", "file", path)
+	return k.Public, k.Private, nil
 }

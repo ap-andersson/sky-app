@@ -69,6 +69,30 @@ var migrations = []string{
 		CASE WHEN json_extract(notify, '$.priority') <= 2 THEN 2
 		     WHEN json_extract(notify, '$.priority') >= 4 THEN 4 ELSE 3 END)
 	WHERE json_extract(notify, '$.priority') IS NOT NULL;`,
+	// v5: sync keys for sky-app (D14). Rules and alerts get an owner ('' = web rule); keys
+	// are stored as SHA-256 hashes, never in the clear.
+	`ALTER TABLE rules ADD COLUMN owner TEXT NOT NULL DEFAULT '';
+	ALTER TABLE alerts ADD COLUMN owner TEXT NOT NULL DEFAULT '';
+	CREATE INDEX rules_owner ON rules(owner);
+	CREATE INDEX alerts_owner ON alerts(owner, id);
+	CREATE TABLE keys (
+		owner        TEXT PRIMARY KEY,
+		created_at   INTEGER NOT NULL,
+		created_ip   TEXT NOT NULL DEFAULT '',
+		last_used_at INTEGER NOT NULL
+	);
+	CREATE INDEX keys_created ON keys(created_ip, created_at);
+	CREATE TABLE devices (
+		id           TEXT PRIMARY KEY,
+		owner        TEXT NOT NULL REFERENCES keys(owner) ON DELETE CASCADE,
+		name         TEXT NOT NULL DEFAULT '',
+		endpoint     TEXT NOT NULL UNIQUE,
+		p256dh       TEXT NOT NULL,
+		auth         TEXT NOT NULL,
+		created_at   INTEGER NOT NULL,
+		last_used_at INTEGER NOT NULL
+	);
+	CREATE INDEX devices_owner ON devices(owner);`,
 }
 
 // Open opens (and creates or migrates) the database at path.
@@ -117,10 +141,24 @@ type StoredRule struct {
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// Rules returns all rules in display order.
+// Rules returns the web rules (no owner) in display order.
 func (s *Store) Rules(ctx context.Context) ([]StoredRule, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, name, enabled, region, area, match, notify, created_at, updated_at
-		FROM rules ORDER BY position, created_at`)
+	return s.rules(ctx, `WHERE owner = ''`)
+}
+
+// KeyRules returns the rules of one sync key, in display order.
+func (s *Store) KeyRules(ctx context.Context, owner string) ([]StoredRule, error) {
+	return s.rules(ctx, `WHERE owner = ?`, owner)
+}
+
+// AllRules returns every rule, web and key rules, for the monitor.
+func (s *Store) AllRules(ctx context.Context) ([]StoredRule, error) {
+	return s.rules(ctx, ``)
+}
+
+func (s *Store) rules(ctx context.Context, where string, args ...any) ([]StoredRule, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, name, enabled, region, area, match, notify, owner, created_at, updated_at
+		FROM rules `+where+` ORDER BY position, created_at`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -131,7 +169,7 @@ func (s *Store) Rules(ctx context.Context) ([]StoredRule, error) {
 		var enabled bool
 		var region, match, notify string
 		var c, u int64
-		if err := rows.Scan(&r.ID, &r.Name, &enabled, &region, &r.Area, &match, &notify, &c, &u); err != nil {
+		if err := rows.Scan(&r.ID, &r.Name, &enabled, &region, &r.Area, &match, &notify, &r.Owner, &c, &u); err != nil {
 			return nil, err
 		}
 		if region != "" {
@@ -172,17 +210,29 @@ func (s *Store) SaveRule(ctx context.Context, r rules.Rule) error {
 		region = string(b)
 	}
 	now := time.Now().UnixMilli()
-	_, err = s.db.ExecContext(ctx, `INSERT INTO rules (id, name, enabled, region, area, match, notify, position, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM rules), ?, ?)
+	// The owner never changes on update: a rule id of another key (or a web rule) is not
+	// taken over, the update just doesn't happen.
+	res, err := s.db.ExecContext(ctx, `INSERT INTO rules (id, name, enabled, region, area, match, notify, owner, position, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM rules), ?, ?)
 		ON CONFLICT(id) DO UPDATE SET name = excluded.name, enabled = excluded.enabled, region = excluded.region, area = excluded.area,
-			match = excluded.match, notify = excluded.notify, updated_at = excluded.updated_at`,
-		r.ID, r.Name, r.IsEnabled(), region, r.Area, string(match), string(notify), now, now)
-	return err
+			match = excluded.match, notify = excluded.notify, updated_at = excluded.updated_at
+		WHERE rules.owner = excluded.owner`,
+		r.ID, r.Name, r.IsEnabled(), region, r.Area, string(match), string(notify), r.Owner, now, now)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
 }
 
-// DeleteRule removes a rule. Its alert history is kept.
-func (s *Store) DeleteRule(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, `DELETE FROM rules WHERE id = ?`, id)
+// DeleteRule removes a web rule. Its alert history is kept.
+func (s *Store) DeleteRule(ctx context.Context, id string) error { return s.DeleteOwnedRule(ctx, "", id) }
+
+// DeleteOwnedRule removes a rule of one owner ("" for web rules).
+func (s *Store) DeleteOwnedRule(ctx context.Context, owner, id string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM rules WHERE id = ? AND owner = ?`, id, owner)
 	if err != nil {
 		return err
 	}
@@ -205,13 +255,14 @@ type Alert struct {
 	Title    string    `json:"title"`
 	Message  string    `json:"message"`
 	Delivery string    `json:"delivery"` // queued, sent, failed: ..., summarised, dry-run
+	Owner    string    `json:"-"`        // sync key hash, "" for web rules
 }
 
 // AddAlert records a match and returns its id.
 func (s *Store) AddAlert(ctx context.Context, a Alert) (int64, error) {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO alerts (at, rule_id, rule_name, hex, reg, callsign, type_code, title, message, delivery)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		a.At.UnixMilli(), a.RuleID, a.RuleName, a.Hex, a.Reg, a.Callsign, a.TypeCode, a.Title, a.Message, a.Delivery)
+	res, err := s.db.ExecContext(ctx, `INSERT INTO alerts (at, rule_id, rule_name, hex, reg, callsign, type_code, title, message, delivery, owner)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		a.At.UnixMilli(), a.RuleID, a.RuleName, a.Hex, a.Reg, a.Callsign, a.TypeCode, a.Title, a.Message, a.Delivery, a.Owner)
 	if err != nil {
 		return 0, err
 	}
@@ -228,13 +279,19 @@ func (s *Store) SetDelivery(ctx context.Context, delivery string, ids ...int64) 
 	return nil
 }
 
-// Alerts returns history newest first. before (an alert id, 0 for the newest) pages back.
+// Alerts returns the web rules' history newest first. before (an alert id, 0 for the
+// newest) pages back.
 func (s *Store) Alerts(ctx context.Context, ruleID string, before int64, limit int) ([]Alert, error) {
+	return s.OwnedAlerts(ctx, "", ruleID, before, limit)
+}
+
+// OwnedAlerts is Alerts for one owner ("" for web rules).
+func (s *Store) OwnedAlerts(ctx context.Context, owner, ruleID string, before int64, limit int) ([]Alert, error) {
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
-	q := `SELECT id, at, rule_id, rule_name, hex, reg, callsign, type_code, title, message, delivery FROM alerts WHERE 1=1`
-	var args []any
+	q := `SELECT id, at, rule_id, rule_name, hex, reg, callsign, type_code, title, message, delivery FROM alerts WHERE owner = ?`
+	args := []any{owner}
 	if ruleID != "" {
 		q += ` AND rule_id = ?`
 		args = append(args, ruleID)
@@ -269,9 +326,12 @@ type RuleStats struct {
 	Last  *time.Time `json:"last,omitempty"`
 }
 
-// Stats returns alert counts and last alert time per rule id.
-func (s *Store) Stats(ctx context.Context) (map[string]RuleStats, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT rule_id, COUNT(*), MAX(at) FROM alerts GROUP BY rule_id`)
+// Stats returns alert counts and last alert time per web rule id.
+func (s *Store) Stats(ctx context.Context) (map[string]RuleStats, error) { return s.OwnedStats(ctx, "") }
+
+// OwnedStats is Stats for one owner ("" for web rules).
+func (s *Store) OwnedStats(ctx context.Context, owner string) (map[string]RuleStats, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT rule_id, COUNT(*), MAX(at) FROM alerts WHERE owner = ? GROUP BY rule_id`, owner)
 	if err != nil {
 		return nil, err
 	}

@@ -35,6 +35,7 @@ type Config struct {
 	MapStyleLight string
 	Icon          string         // public PNG/JPEG URL for the notification icon
 	Routes        *routes.Client // nil: no route lookups
+	KeyIdle       time.Duration  // sync keys unused this long and without devices are deleted (0: never)
 }
 
 // Monitor owns the loop. Its exported methods are safe to call from HTTP handlers.
@@ -54,8 +55,10 @@ type Monitor struct {
 	sendErr  string
 	lastSent time.Time
 
-	eng      *engine.Engine
-	throttle *notify.Throttle
+	eng       *engine.Engine
+	throttle  *notify.Throttle            // web rules (ntfy)
+	throttles map[string]*notify.Throttle // per sync key
+	push      *notify.Pusher              // nil: key rules are matched but not sent
 	outbox   chan notify.Message
 	live     map[string]*liveNote // by sequence id; only touched by the poll loop
 	live_    int                  // len(live), for Status (under mu)
@@ -69,17 +72,37 @@ func New(cfg Config, ntfy *notify.Ntfy, st *store.Store) *Monitor {
 		ntfy:     ntfy,
 		store:    st,
 		eng:      engine.New(cfg.Home, cfg.MaxSeen),
-		throttle: &notify.Throttle{Max: cfg.MaxPerMinute, Window: time.Minute, Topic: cfg.Topic},
+		throttle:  &notify.Throttle{Max: cfg.MaxPerMinute, Window: time.Minute, Topic: cfg.Topic},
+		throttles: map[string]*notify.Throttle{},
 		outbox:   make(chan notify.Message, 200),
 		live:     map[string]*liveNote{},
 		started:  time.Now(),
 	}
 }
 
+// SetPusher enables notifications for sync-key rules (D14).
+func (m *Monitor) SetPusher(p *notify.Pusher) { m.push = p }
+
+// Pusher is the sync-key sender, or nil.
+func (m *Monitor) Pusher() *notify.Pusher { return m.push }
+
+// throttleFor is the rate limit of one owner ("" for web rules).
+func (m *Monitor) throttleFor(owner string) *notify.Throttle {
+	if owner == "" {
+		return m.throttle
+	}
+	t := m.throttles[owner]
+	if t == nil {
+		t = &notify.Throttle{Max: m.cfg.MaxPerMinute, Window: time.Minute, Owner: owner}
+		m.throttles[owner] = t
+	}
+	return t
+}
+
 // LoadRules (re)reads the rules from the store. A stored rule that no longer compiles
 // (it was validated when saved, so only after an upgrade) is skipped and logged.
 func (m *Monitor) LoadRules(ctx context.Context) error {
-	stored, err := m.store.Rules(ctx)
+	stored, err := m.store.AllRules(ctx)
 	if err != nil {
 		return err
 	}
@@ -144,6 +167,14 @@ func (m *Monitor) pruneHistory(ctx context.Context) {
 	} else if n > 0 {
 		slog.Info("pruned alert history", "rows", n)
 	}
+	if m.cfg.KeyIdle > 0 {
+		if n, err := m.store.PruneKeys(ctx, m.cfg.KeyIdle); err != nil {
+			slog.Error("pruning sync keys", "err", err)
+		} else if n > 0 {
+			slog.Info("pruned idle sync keys", "keys", n)
+			m.LoadRules(ctx)
+		}
+	}
 }
 
 func (m *Monitor) poll(ctx context.Context) {
@@ -182,7 +213,7 @@ func (m *Monitor) poll(ctx context.Context) {
 		slog.Info("match", "rule", ev.Rule.ID, "hex", a.Hex, "reg", a.Reg, "callsign", a.Callsign(), "type", a.TypeCode)
 		id, err := m.store.AddAlert(ctx, store.Alert{At: now, RuleID: ev.Rule.ID, RuleName: ev.Rule.Name,
 			Hex: a.Hex, Reg: a.Reg, Callsign: a.Callsign(), TypeCode: a.TypeCode,
-			Title: msg.Title, Message: msg.Message, Delivery: "queued"})
+			Title: msg.Title, Message: msg.Message, Delivery: "queued", Owner: ev.Rule.Owner})
 		if err != nil {
 			slog.Error("recording alert", "err", err)
 		} else {
@@ -190,13 +221,30 @@ func (m *Monitor) poll(ctx context.Context) {
 		}
 		msgs = append(msgs, msg)
 	}
-	out := m.throttle.Admit(now, msgs)
+	// Each owner has its own rate limit, so one key's busy rule can't hold back another's.
+	byOwner := map[string][]notify.Message{}
+	for _, msg := range msgs {
+		byOwner[msg.Owner] = append(byOwner[msg.Owner], msg)
+	}
+	var out []notify.Message
+	out = append(out, m.throttle.Admit(now, byOwner[""])...)
+	for owner, t := range m.throttles {
+		out = append(out, t.Admit(now, byOwner[owner])...)
+	}
+	for owner, ms := range byOwner {
+		if _, ok := m.throttles[owner]; owner != "" && !ok {
+			out = append(out, m.throttleFor(owner).Admit(now, ms)...)
+		}
+	}
 	m.track(now, out, fired)
 	// Updates of notifications already on the phone are not rate limited: they replace
 	// what is there instead of adding to it.
 	out = append(out, m.refreshLive(now, snap, rs, firedIDs)...)
 	m.mu.Lock()
 	m.pending = m.throttle.Pending()
+	for _, t := range m.throttles {
+		m.pending += t.Pending()
+	}
 	m.live_ = len(m.live)
 	m.mu.Unlock()
 	for _, msg := range out {
@@ -231,7 +279,14 @@ func (m *Monitor) sender(done chan<- struct{}) {
 		var err error
 		for attempt := 0; attempt < 3; attempt++ {
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			err = m.ntfy.Send(ctx, msg)
+			switch {
+			case msg.Owner == "":
+				err = m.ntfy.Send(ctx, msg)
+			case m.push != nil:
+				err = m.push.Send(ctx, msg)
+			default:
+				err = errors.New("push is not configured")
+			}
 			cancel()
 			if err == nil {
 				break

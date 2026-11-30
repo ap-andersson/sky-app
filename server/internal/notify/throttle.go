@@ -13,6 +13,7 @@ type Throttle struct {
 	Max    int
 	Window time.Duration
 	Topic  string // topic for summaries
+	Owner  string // sync key the summaries go to ("" for ntfy)
 
 	sent    []time.Time
 	pending []Message
@@ -79,5 +80,6 @@ func (t *Throttle) summary() Message {
 		Tags:     []string{"hourglass"},
 		AlertIDs: ids,
 		Summary:  true,
+		Owner:    t.Owner,
 	}
 }

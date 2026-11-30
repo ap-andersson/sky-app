@@ -27,6 +27,13 @@ type Message struct {
 	// notification on the phone, and Delete removes it (ntfy 2.16+, Android app 1.22.2+).
 	SequenceID string `json:"sequence_id,omitempty"`
 
+	// For sync-key rules (D14), pushed to the key's devices instead of ntfy: who gets it,
+	// and what the app needs to show and update it.
+	Owner  string `json:"-"`
+	Hex    string `json:"-"`
+	RuleID string `json:"-"`
+	State  string `json:"-"` // live, gone or unmatched
+
 	AlertIDs []int64 `json:"-"` // history rows this message delivers
 	Summary  bool    `json:"-"` // a rate-limit summary of held-back alerts
 	Delete   bool    `json:"-"` // delete notification SequenceID instead of publishing

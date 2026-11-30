@@ -74,6 +74,10 @@ func Format(ev engine.Event, defaultTopic, linkBase string) Message {
 		Message:  strings.Join(lines, "\n"),
 		Priority: r.Priority,
 		Tags:     r.Notify.Tags,
+		Owner:    r.Owner,
+		Hex:      a.Hex,
+		RuleID:   r.ID,
+		State:    "live",
 	}
 	if linkBase != "" {
 		m.Click = strings.TrimRight(linkBase, "/") + "/?icao=" + url.QueryEscape(a.Hex)
@@ -103,6 +107,11 @@ func Mark(m Message, state string, at time.Time) Message {
 	}
 	m.Message = when + at.Format("15:04") + "\n" + m.Message
 	m.Update = true
+	if state == Gone {
+		m.State = "gone"
+	} else {
+		m.State = "unmatched"
+	}
 	return m
 }
 
