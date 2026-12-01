@@ -67,6 +67,7 @@ type field struct {
 	kind kind
 	desc string
 	str  func(*Ctx) string          // kindString: "" means missing
+	alt  func(*Ctx) string          // kindString: another form of the same value (IATA for ICAO), either may match
 	num  func(*Ctx) (float64, bool) // kindNumber
 	bool func(*Ctx) bool            // kindBool: never missing
 }
@@ -90,6 +91,13 @@ func apt(a *aircraft.Airport, country bool) string {
 	return a.ICAO
 }
 
+func iata(a *aircraft.Airport) string {
+	if a == nil {
+		return ""
+	}
+	return a.IATA
+}
+
 // Fields lists the fields a condition can test. The UI uses it to build its editor.
 var fields = map[string]field{
 	"hex":                 {kind: kindString, desc: "ICAO 24-bit address", str: func(c *Ctx) string { return c.A.Hex }},
@@ -98,11 +106,11 @@ var fields = map[string]field{
 	"desc":                {kind: kindString, desc: "Type description", str: func(c *Ctx) string { return c.A.Desc }},
 	"callsign":            {kind: kindString, desc: "Callsign / flight", str: func(c *Ctx) string { return c.A.Callsign() }},
 	"operator":            {kind: kindString, desc: "ICAO operator code from the callsign (RCH123 gives RCH)", str: func(c *Ctx) string { return c.A.Operator() }},
-	"origin":              {kind: kindString, desc: "Route origin airport, ICAO code (route API)", str: func(c *Ctx) string { return apt(c.A.Route.Origin(), false) }},
-	"destination":         {kind: kindString, desc: "Route destination airport, ICAO code (route API)", str: func(c *Ctx) string { return apt(c.A.Route.Destination(), false) }},
+	"origin":              {kind: kindString, desc: "Route origin airport, ICAO or IATA code (route API)", str: func(c *Ctx) string { return apt(c.A.Route.Origin(), false) }, alt: func(c *Ctx) string { return iata(c.A.Route.Origin()) }},
+	"destination":         {kind: kindString, desc: "Route destination airport, ICAO or IATA code (route API)", str: func(c *Ctx) string { return apt(c.A.Route.Destination(), false) }, alt: func(c *Ctx) string { return iata(c.A.Route.Destination()) }},
 	"origin_country":      {kind: kindString, desc: "Route origin country, ISO code like SE (route API)", str: func(c *Ctx) string { return apt(c.A.Route.Origin(), true) }},
 	"destination_country": {kind: kindString, desc: "Route destination country, ISO code like SE (route API)", str: func(c *Ctx) string { return apt(c.A.Route.Destination(), true) }},
-	"route":               {kind: kindString, desc: "Whole route as ICAO codes, e.g. ESGG-EFHK (route API)", str: func(c *Ctx) string { return c.A.Route.Codes() }},
+	"route":               {kind: kindString, desc: "Whole route as ICAO or IATA codes, e.g. ESGG-EFHK or GOT-HEL (route API)", str: func(c *Ctx) string { return c.A.Route.Codes() }, alt: func(c *Ctx) string { return c.A.Route.IATACodes() }},
 	"squawk":              {kind: kindString, desc: "Squawk", str: func(c *Ctx) string { return c.A.Squawk }},
 	"category":            {kind: kindString, desc: "Emitter category (A1-A7, B1-B7, ...)", str: func(c *Ctx) string { return c.A.Category }},
 	"source":              {kind: kindString, desc: "Data source (adsb_icao, mlat, tisb_*, mode_s, ...)", str: func(c *Ctx) string { return c.A.Source }},
@@ -188,7 +196,7 @@ func compileCondition(n *Node, lib *Library) (matcher, error) {
 		}
 		switch f.kind {
 		case kindString:
-			return func(c *Ctx) bool { return (f.str(c) != "") == want }, nil
+			return func(c *Ctx) bool { return (f.str(c) != "" || (f.alt != nil && f.alt(c) != "")) == want }, nil
 		case kindNumber:
 			return func(c *Ctx) bool { _, ok := f.num(c); return ok == want }, nil
 		}
@@ -243,17 +251,29 @@ func compileStrings(f field, n *Node, vals []string) (matcher, error) {
 		}
 		return nil, fmt.Errorf("%s needs a non-empty value", n.Cmp)
 	}
-	get := f.str
+	test, err := stringTest(n, clean)
+	if err != nil {
+		return nil, err
+	}
+	get, alt := f.str, f.alt
+	if alt == nil {
+		return func(c *Ctx) bool { return test(get(c)) }, nil
+	}
+	return func(c *Ctx) bool { return test(get(c)) || test(alt(c)) }, nil
+}
+
+// stringTest is the comparison itself, on one value ("" never matches).
+func stringTest(n *Node, clean []string) (func(string) bool, error) {
 	switch n.Cmp {
 	case "eq", "in":
 		set := map[string]bool{}
 		for _, v := range clean {
 			set[strings.ToLower(v)] = true
 		}
-		return func(c *Ctx) bool { s := get(c); return s != "" && set[strings.ToLower(s)] }, nil
+		return func(s string) bool { return s != "" && set[strings.ToLower(s)] }, nil
 	case "contains":
-		return func(c *Ctx) bool {
-			s := strings.ToLower(get(c))
+		return func(s string) bool {
+			s = strings.ToLower(s)
 			for _, v := range clean {
 				if s != "" && strings.Contains(s, strings.ToLower(v)) {
 					return true
@@ -277,14 +297,14 @@ func compileStrings(f field, n *Node, vals []string) (matcher, error) {
 		if err != nil {
 			return nil, fmt.Errorf("bad pattern: %v", err)
 		}
-		return func(c *Ctx) bool { s := get(c); return s != "" && re.MatchString(s) }, nil
+		return func(s string) bool { return s != "" && re.MatchString(s) }, nil
 	case "between":
 		if len(clean) != 2 {
 			return nil, fmt.Errorf("between needs [low, high]")
 		}
 		lo, hi := strings.ToLower(clean[0]), strings.ToLower(clean[1])
-		return func(c *Ctx) bool {
-			s := strings.ToLower(get(c))
+		return func(s string) bool {
+			s = strings.ToLower(s)
 			// Compare like strings of equal length (squawks "7000".."7077", hex ranges).
 			return s != "" && len(s) == len(lo) && len(s) == len(hi) && s >= lo && s <= hi
 		}, nil

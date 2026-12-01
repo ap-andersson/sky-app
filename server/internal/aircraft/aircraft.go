@@ -89,6 +89,22 @@ func (r *Route) Codes() string {
 	return strings.Join(cs, "-")
 }
 
+// IATACodes is the route as IATA codes, "GOT-HEL", with the ICAO code for an airport
+// that has none.
+func (r *Route) IATACodes() string {
+	if r == nil {
+		return ""
+	}
+	cs := make([]string, len(r.Airports))
+	for i, a := range r.Airports {
+		cs[i] = a.IATA
+		if cs[i] == "" {
+			cs[i] = a.ICAO
+		}
+	}
+	return strings.Join(cs, "-")
+}
+
 // Callsign is the flight field without its space padding.
 func (a *Aircraft) Callsign() string { return strings.TrimSpace(a.Flight) }
 
