@@ -30,6 +30,5 @@ object AppIcons {
     val Plane = Lucide.drawable.lucide_ic_plane
     val Route = Lucide.drawable.lucide_ic_route
     val Trash = Lucide.drawable.lucide_ic_trash_2
-    val Locate = Lucide.drawable.lucide_ic_locate
     val LocateFixed = Lucide.drawable.lucide_ic_locate_fixed
 }

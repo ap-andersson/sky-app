@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +54,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -160,7 +163,17 @@ fun AircraftSheet(
             ) {
                 Column {
                     // Header: drag or tap here to expand/collapse.
-                    Column(dragModifier.clickable { onExpandedChange(!expanded) }) {
+                    // Tap: expand/collapse. Long press: follow on/off (D45).
+                    val haptics = LocalHapticFeedback.current
+                    Column(
+                        dragModifier.combinedClickable(
+                            onClick = { onExpandedChange(!expanded) },
+                            onLongClick = {
+                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onFollowChange(!following)
+                            },
+                        )
+                    ) {
                         Spacer(Modifier.height(with(density) { (statusInset * progress).toDp() }))
                         Column(Modifier.onSizeChanged { peekPx = it.height }) {
                             Box(
@@ -203,11 +216,14 @@ private fun SheetHeader(
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(
-                a.callsign ?: a.registration ?: a.hex.uppercase(),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    a.callsign ?: a.registration ?: a.hex.uppercase(),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                if (following) FollowingMark(onStop = { onFollowChange(false) }, Modifier.padding(start = 6.dp))
+            }
             (a.description ?: a.typeCode)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -221,7 +237,6 @@ private fun SheetHeader(
                 )
             }
         }
-        FollowButton(following, onFollowChange, Modifier.padding(horizontal = 10.dp))
         if (photo != null && thumbAlpha > 0.01f) {
             AsyncImage(
                 model = photo.thumbnailUrl,
@@ -233,23 +248,18 @@ private fun SheetHeader(
     }
 }
 
-/** Round toggle: the map keeps the plane in the middle while it's on. */
+/** Shown after the callsign while the map follows the plane; tap it to stop. */
 @Composable
-private fun FollowButton(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
+private fun FollowingMark(onStop: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
-        onClick = { onChange(!on) },
+        onClick = onStop,
         shape = CircleShape,
-        color = if (on) colors.primary else colors.surfaceVariant,
-        contentColor = if (on) colors.onPrimary else colors.onSurfaceVariant,
-        modifier = modifier.size(44.dp),
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        modifier = modifier.size(28.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(
-                painterResource(if (on) AppIcons.LocateFixed else AppIcons.Locate),
-                contentDescription = if (on) "Stop following" else "Follow",
-                modifier = Modifier.size(22.dp),
-            )
+            Icon(painterResource(AppIcons.LocateFixed), contentDescription = "Stop following", modifier = Modifier.size(18.dp))
         }
     }
 }
