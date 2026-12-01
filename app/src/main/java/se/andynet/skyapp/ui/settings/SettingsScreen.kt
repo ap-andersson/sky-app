@@ -1,6 +1,9 @@
 package se.andynet.skyapp.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.ListItem
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -65,56 +68,110 @@ import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.data.SettingsRepository
 import se.andynet.skyapp.data.ThemeMode
 
+/** The pages Settings is split into (PLAN.md D46). */
+private enum class SettingsPage(val title: String, val summary: String) {
+    APPEARANCE("Appearance", "Theme"),
+    MAP("Map", "Icons, trails, labels, filtered aircraft"),
+    ALERTS("Alerts", "Sync key"),
+    SERVERS("Servers", "ADS-B, airband, history and alerts addresses"),
+    ABOUT("About", "Version and data sources"),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(settings: AppSettings, repo: SettingsRepository, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
+    var page by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    BackHandler(enabled = page != null) { page = null }
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings") },
+                title = { Text(page?.title ?: "Settings") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (page != null) page = null else onBack() }) {
                         Icon(painterResource(AppIcons.Back), contentDescription = "Back")
                     }
                 },
             )
         },
     ) { padding ->
+        val p = page
+        if (p == null) {
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+                for (item in SettingsPage.entries) {
+                    ListItem(
+                        headlineContent = { Text(item.title) },
+                        supportingContent = { Text(item.summary) },
+                        trailingContent = { Icon(painterResource(AppIcons.ChevronRight), contentDescription = null) },
+                        modifier = Modifier.clickable { page = item },
+                    )
+                }
+            }
+            return@Scaffold
+        }
         Column(
             Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("Theme", style = MaterialTheme.typography.titleMedium)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                ThemeMode.entries.forEachIndexed { i, mode ->
-                    SegmentedButton(
-                        selected = settings.theme == mode,
-                        onClick = { scope.launch { repo.setTheme(mode) } },
-                        shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
-                    ) { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
-                }
+            when (p) {
+                SettingsPage.APPEARANCE -> AppearanceSettings(settings, repo)
+                SettingsPage.MAP -> MapSettings(settings, repo)
+                SettingsPage.ALERTS -> AlertSettings(repo)
+                SettingsPage.SERVERS -> ServerSettings(settings, repo)
+                SettingsPage.ABOUT -> AboutSettings()
             }
-
-            MapSettings(settings, repo)
-
-            AlertSettings(repo)
-
-            Text("Servers", style = MaterialTheme.typography.titleMedium)
-            UrlField("ADS-B (tar1090 / ultrafeeder)", settings.adsbUrl) { scope.launch { repo.setAdsbUrl(it) } }
-            UrlField("Airband hub", settings.airbandUrl) { scope.launch { repo.setAirbandUrl(it) } }
-            UrlField("Sky History", settings.historyUrl) { scope.launch { repo.setHistoryUrl(it) } }
-            UrlField("Alerts (sky-alert)", settings.alertsUrl) { scope.launch { repo.setAlertsUrl(it) } }
-            TextButton(onClick = { scope.launch { repo.resetUrls() } }) { Text("Reset servers to defaults") }
         }
     }
+}
+
+@Composable
+private fun AppearanceSettings(settings: AppSettings, repo: SettingsRepository) {
+    val scope = rememberCoroutineScope()
+    Text("Theme", style = MaterialTheme.typography.titleMedium)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        ThemeMode.entries.forEachIndexed { i, mode ->
+            SegmentedButton(
+                selected = settings.theme == mode,
+                onClick = { scope.launch { repo.setTheme(mode) } },
+                shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
+            ) { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
+        }
+    }
+}
+
+@Composable
+private fun ServerSettings(settings: AppSettings, repo: SettingsRepository) {
+    val scope = rememberCoroutineScope()
+    UrlField("ADS-B (tar1090 / ultrafeeder)", settings.adsbUrl) { scope.launch { repo.setAdsbUrl(it) } }
+    UrlField("Airband hub", settings.airbandUrl) { scope.launch { repo.setAirbandUrl(it) } }
+    UrlField("Sky History", settings.historyUrl) { scope.launch { repo.setHistoryUrl(it) } }
+    UrlField("Alerts (sky-alert)", settings.alertsUrl) { scope.launch { repo.setAlertsUrl(it) } }
+    TextButton(onClick = { scope.launch { repo.resetUrls() } }) { Text("Reset servers to defaults") }
+}
+
+@Composable
+private fun AboutSettings() {
+    Text("Sky App ${se.andynet.skyapp.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Live traffic from your own ADS-B receiver (tar1090), airband audio from airband-hub, " +
+            "past flights from Sky History, alerts from sky-alert.",
+        style = MaterialTheme.typography.bodyMedium,
+    )
+    Text("Data sources", style = MaterialTheme.typography.titleSmall)
+    Text(
+        "Map: OpenFreeMap, © OpenStreetMap contributors\n" +
+            "Aviation layers: openAIP.net (CC BY-NC 4.0)\n" +
+            "Routes: adsb.im\n" +
+            "Photos: planespotters.net (credited on each photo)\n" +
+            "Icons: Lucide",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
     val scope = rememberCoroutineScope()
-    Text("Map", style = MaterialTheme.typography.titleMedium)
 
     // Sliders keep a local value while dragging and save when released.
     var scale by remember(settings.iconScale) { mutableFloatStateOf(settings.iconScale) }
@@ -305,8 +362,7 @@ private fun AlertSettings(repo: SettingsRepository) {
     var editing by remember { mutableStateOf(false) }
     var confirmNew by remember { mutableStateOf(false) }
 
-    Text("Alerts", style = MaterialTheme.typography.titleMedium)
-    Text("Sync key", style = MaterialTheme.typography.bodyMedium)
+    Text("Sync key", style = MaterialTheme.typography.titleMedium)
     Text(
         key ?: "Made when you first use Alerts",
         fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyLarge,

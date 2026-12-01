@@ -371,6 +371,15 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
 
     fun clearHistory() = _state.update { it.copy(historyTrack = null) }
 
+    /** The map layers sheet (PLAN.md D47). */
+    private val _layersOpen = MutableStateFlow(false)
+    val layersOpen: StateFlow<Boolean> = _layersOpen.asStateFlow()
+    fun setLayersOpen(open: Boolean) { _layersOpen.value = open }
+
+    fun setAipEnabled(on: Boolean) = viewModelScope.launch { settingsRepo.setAipEnabled(on) }
+    fun setAipCategories(c: Set<se.andynet.skyapp.data.AipCategory>) = viewModelScope.launch { settingsRepo.setAipCategories(c) }
+    fun setAipOpacity(o: Float) = viewModelScope.launch { settingsRepo.setAipOpacity(o) }
+
     /** The map keeps the selected aircraft in the middle (PLAN.md D45). Off when the selection changes. */
     private val _following = MutableStateFlow(false)
     val following: StateFlow<Boolean> = _following.asStateFlow()

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import se.andynet.skyapp.data.OpenAipKey
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -129,6 +131,7 @@ fun MapScreen(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     /** True from the start of a touch gesture on the map until the camera settles. */
     var userMoving by remember { mutableStateOf(false) }
+    var aipKey by remember { mutableStateOf<String?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val currentSettings by rememberUpdatedState(settings)
 
@@ -224,7 +227,8 @@ fun MapScreen(
         val margin = with(density) { 8.dp.roundToPx() }
         val bottom = with(density) { bottomInset.roundToPx() }
         m.uiSettings.setAttributionMargins(margin, 0, 0, bottom)
-        m.uiSettings.setCompassMargins(0, topInsetPx + margin, margin, 0)
+        // Under the layers button (44 dp + its 12 dp margin).
+        m.uiSettings.setCompassMargins(0, topInsetPx + with(density) { 64.dp.roundToPx() }, with(density) { 12.dp.roundToPx() }, 0)
     }
 
     // Fit a history track into view, clear of the banner and the floating UI.
@@ -237,6 +241,20 @@ fun MapScreen(
         val top = topInsetPx + with(density) { 96.dp.roundToPx() }
         val bottom = with(density) { bottomInset.roundToPx() } + pad
         m.easeCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad, top, pad, bottom), 600)
+    }
+
+    // openAIP layers (D47): the key comes from tar1090's config.js; the opacity follows the
+    // slider live while it's dragged and is saved when let go.
+    var aipOpacityPreview by remember { mutableStateOf<Float?>(null) }
+    val aip = settings.aip.let { a -> aipOpacityPreview?.let { a.copy(opacity = it) } ?: a }
+    val aipKeyState by produceState(AipKeyState.LOADING, settings.adsbUrl, settings.aip.enabled) {
+        if (!settings.aip.enabled) return@produceState
+        aipKey = OpenAipKey.get(settings.adsbUrl)
+        value = if (aipKey != null) AipKeyState.AVAILABLE else AipKeyState.MISSING
+    }
+    LaunchedEffect(style, aipKeyState, aip, dark) {
+        val s = style ?: return@LaunchedEffect
+        AipMapLayers.apply(s, if (aipKeyState == AipKeyState.AVAILABLE) aipKey else null, aip, dark)
     }
 
     // Follow the selected aircraft (D45): keep it in the middle as it moves. Pinch zoom and
@@ -337,6 +355,12 @@ fun MapScreen(
 
         if (!active) return@Box
 
+        if (state.historyTrack == null) MapRoundButton(
+            icon = AppIcons.Layers, description = "Map layers", on = settings.aip.enabled,
+            onClick = { vm.setLayersOpen(true) },
+            modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
+        )
+
         navBar()
 
         AircraftSheet(
@@ -362,6 +386,16 @@ fun MapScreen(
             onChange = vm::setFilter,
             onJumpTo = { hex -> vm.setFiltersOpen(false); vm.focusOn(hex) },
             onDismiss = { vm.setFiltersOpen(false) },
+        )
+        val layersOpen by vm.layersOpen.collectAsStateWithLifecycle()
+        if (layersOpen) LayersSheet(
+            aip = aip,
+            keyState = aipKeyState,
+            onEnabled = vm::setAipEnabled,
+            onCategories = vm::setAipCategories,
+            onOpacityPreview = { aipOpacityPreview = it },
+            onOpacity = { vm.setAipOpacity(it); aipOpacityPreview = null },
+            onDismiss = { vm.setLayersOpen(false) },
         )
         if (selected != null) {
             if (expanded) BackHandler { expanded = false } else BackHandler { vm.select(null) }
@@ -415,6 +449,24 @@ private fun HistoryBanner(h: HistoryTrack, onClose: () -> Unit, modifier: Modifi
 }
 
 /** Shows that a filter is on and how many aircraft it hides; tap to edit, ✕ to clear. */
+/** A round button floating on the map; filled while its feature is on. */
+@Composable
+private fun MapRoundButton(icon: Int, description: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = colors.surfaceContainer.copy(alpha = FloatingNavBarDefaults.BackgroundAlpha),
+        contentColor = if (on) colors.primary else colors.onSurface,
+        border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.5f)),
+        modifier = modifier.size(44.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(painterResource(icon), contentDescription = description, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
 @Composable
 private fun FilterPill(outside: Int, dimmed: Boolean, onClick: () -> Unit, onClear: () -> Unit) {
     Surface(

@@ -31,4 +31,5 @@ object AppIcons {
     val Route = Lucide.drawable.lucide_ic_route
     val Trash = Lucide.drawable.lucide_ic_trash_2
     val MapPin = Lucide.drawable.lucide_ic_map_pin
+    val Layers = Lucide.drawable.lucide_ic_layers
 }

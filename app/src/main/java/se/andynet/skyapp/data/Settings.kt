@@ -67,6 +67,8 @@ data class AppSettings(
     /** Aircraft outside the map filter: dimmed (grey, no label) instead of hidden. PLAN.md D40. */
     val dimFiltered: Boolean = false,
     val alertsUrl: String = Defaults.ALERTS_URL,
+    /** openAIP aviation layer over the map (PLAN.md D47). */
+    val aip: AipSettings = AipSettings(),
 )
 
 /**
@@ -104,6 +106,9 @@ class SettingsRepository(private val context: Context) {
         val HEADING_LINE_MINUTES = intPreferencesKey("heading_line_minutes")
         val UNKNOWN_TYPES = stringPreferencesKey("unknown_types")
         val DIM_FILTERED = booleanPreferencesKey("dim_filtered")
+        val AIP_ENABLED = booleanPreferencesKey("aip_enabled")
+        val AIP_CATEGORIES = stringPreferencesKey("aip_categories")
+        val AIP_OPACITY = floatPreferencesKey("aip_opacity")
         val MAP_FILTER = stringPreferencesKey("map_filter")
         val SAVED_FILTERS = stringPreferencesKey("saved_filters")
         val ALERTS_URL = stringPreferencesKey("alerts_url")
@@ -137,6 +142,13 @@ class SettingsRepository(private val context: Context) {
         headingLineMinutes = (this[Keys.HEADING_LINE_MINUTES] ?: 0).takeIf { it in Defaults.HEADING_LINE_MINUTES } ?: 0,
         dimFiltered = this[Keys.DIM_FILTERED] ?: false,
         alertsUrl = this[Keys.ALERTS_URL] ?: Defaults.ALERTS_URL,
+        aip = AipSettings(
+            enabled = this[Keys.AIP_ENABLED] ?: false,
+            categories = this[Keys.AIP_CATEGORIES]?.let { s ->
+                s.split(',').mapNotNull { id -> AipCategory.entries.firstOrNull { it.id == id } }.toSet()
+            } ?: AipCategory.DEFAULTS,
+            opacity = this[Keys.AIP_OPACITY] ?: AipSettings().opacity,
+        ),
     )
 
     suspend fun setTheme(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME] = mode.name }
@@ -190,6 +202,11 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setDimFiltered(dim: Boolean) = context.dataStore.edit { it[Keys.DIM_FILTERED] = dim }
+
+    suspend fun setAipEnabled(on: Boolean) = context.dataStore.edit { it[Keys.AIP_ENABLED] = on }
+    suspend fun setAipCategories(c: Set<AipCategory>) =
+        context.dataStore.edit { it[Keys.AIP_CATEGORIES] = c.joinToString(",") { cat -> cat.id } }
+    suspend fun setAipOpacity(o: Float) = context.dataStore.edit { it[Keys.AIP_OPACITY] = o }
 
     /** The map filter, kept across restarts (PLAN.md D37). */
     val mapFilter: Flow<MapFilter> = context.dataStore.data.map { p ->
