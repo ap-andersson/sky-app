@@ -1,7 +1,26 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+}
+
+/**
+ * Release signing: from `keystore.properties` in the project root (local builds, not committed)
+ * or from SKYAPP_* environment variables (GitHub Actions). Without either, the release APK is
+ * built unsigned.
+ */
+val signing: Map<String, String> = run {
+    val file = rootProject.file("keystore.properties")
+    val props = Properties().apply { if (file.exists()) file.inputStream().use { load(it) } }
+    fun get(key: String, env: String) = props.getProperty(key) ?: System.getenv(env)
+    listOf(
+        "storeFile" to get("storeFile", "SKYAPP_KEYSTORE_FILE"),
+        "storePassword" to get("storePassword", "SKYAPP_KEYSTORE_PASSWORD"),
+        "keyAlias" to get("keyAlias", "SKYAPP_KEY_ALIAS"),
+        "keyPassword" to get("keyPassword", "SKYAPP_KEY_PASSWORD"),
+    ).mapNotNull { (k, v) -> v?.takeIf { it.isNotBlank() }?.let { k to it } }.toMap()
 }
 
 android {
@@ -15,13 +34,38 @@ android {
         applicationId = "se.andynet.skyapp"
         minSdk = 36
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // CI passes these from the git tag (v1.2.3) and the run number.
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("versionName") as String?) ?: "0.1.0"
+        manifestPlaceholders["appLabel"] = "Sky App"
+        // Android 16 phones are 64-bit ARM; x86_64 is for emulators and Chromebooks. Leaving out
+        // the 32-bit ones roughly halves the APK (most of it is MapLibre's native code).
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+    }
+
+    signingConfigs {
+        if (signing.size == 4) create("release") {
+            storeFile = rootProject.file(signing.getValue("storeFile"))
+            storePassword = signing.getValue("storePassword")
+            keyAlias = signing.getValue("keyAlias")
+            keyPassword = signing.getValue("keyPassword")
+        }
     }
 
     buildTypes {
+        debug {
+            // Its own app next to the release build, so both can be installed.
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-dev"
+            manifestPlaceholders["appLabel"] = "Sky App dev"
+        }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+            // -PreleaseIdSuffix=.rtest installs a release build next to the real app, for testing.
+            (findProperty("releaseIdSuffix") as String?)?.let { applicationIdSuffix = it }
         }
     }
     compileOptions {

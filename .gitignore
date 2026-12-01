@@ -10,3 +10,10 @@ captures/
 *.apk
 *.keystore
 *.jks
+
+# Release signing (local) and anything secret
+keystore.properties
+*.p12
+
+# Local planning notes, not published
+PLAN.md
