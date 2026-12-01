@@ -9,6 +9,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import androidx.core.content.ContextCompat
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.expressions.Expression.concat
 import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.product
@@ -46,6 +47,7 @@ import org.maplibre.android.style.layers.PropertyFactory.textFont
 import org.maplibre.android.style.layers.PropertyFactory.textHaloColor
 import org.maplibre.android.style.layers.PropertyFactory.textHaloWidth
 import org.maplibre.android.style.layers.PropertyFactory.textOffset
+import org.maplibre.android.style.layers.PropertyFactory.textOpacity
 import org.maplibre.android.style.layers.PropertyFactory.textIgnorePlacement
 import org.maplibre.android.style.layers.PropertyFactory.textJustify
 import org.maplibre.android.style.layers.PropertyFactory.textSize
@@ -90,6 +92,15 @@ object MapIds {
 
     /** Labels show from this zoom up, so a zoomed-out map isn't covered in text. */
     const val LABEL_MIN_ZOOM = 5f
+    /** Labels (and the openAIP layer) fade out over this many zoom steps, gone at [LABEL_MIN_ZOOM]. */
+    const val LABEL_FADE_ZOOMS = 0.5f
+
+    /** [opacity] from [LABEL_MIN_ZOOM] + [LABEL_FADE_ZOOMS] in, fading to nothing at [LABEL_MIN_ZOOM]. */
+    fun labelFade(opacity: Float): Expression = Expression.interpolate(
+        Expression.linear(), Expression.zoom(),
+        Expression.stop(LABEL_MIN_ZOOM, 0f),
+        Expression.stop(LABEL_MIN_ZOOM + LABEL_FADE_ZOOMS, opacity),
+    )
 }
 
 /** Adds sources, layers and the plane icon to a freshly loaded style. */
@@ -213,6 +224,7 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             // again on every once-a-second update, which looked like blinking.
             textAllowOverlap(true),
             textIgnorePlacement(true),
+            textOpacity(MapIds.labelFade(1f)),
         ).also { it.minZoom = MapIds.LABEL_MIN_ZOOM }
     )
 }

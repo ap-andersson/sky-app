@@ -74,10 +74,10 @@ object AipMapLayers {
         style.addSource(VectorSource(SRC, tiles))
         // Each layer goes just under the trails, so later ones end up above earlier ones:
         // fills, then outlines, then dots, then labels.
-        // Gone when zoomed out, like the aircraft labels: faded out over the half zoom step
-        // below theirs (see [fade]), and not drawn at all below that.
+        // Gone when zoomed out, together with the aircraft labels: both fade out over the
+        // same half zoom step (MapIds.labelFade) and aren't drawn below it.
         fun below(l: Layer) {
-            if (l.minZoom < FADE_FROM) l.minZoom = FADE_FROM
+            if (l.minZoom < MapIds.LABEL_MIN_ZOOM) l.minZoom = MapIds.LABEL_MIN_ZOOM
             style.addLayerBelow(l, MapIds.LYR_TRAILS)
         }
         val airspaces = AipCategory.entries.filter { it.isAirspace }
@@ -146,15 +146,7 @@ object AipMapLayers {
         AipCategory.HOTSPOTS to 9f,
     )
 
-    /** Fading starts this far below the aircraft labels' zoom and ends at it. */
-    private const val FADE_FROM = MapIds.LABEL_MIN_ZOOM - 0.5f
-
-    /** [opacity] from the aircraft labels' zoom in, fading to nothing just below it. */
-    private fun fade(opacity: Float): Expression = Expression.interpolate(
-        Expression.linear(), Expression.zoom(),
-        Expression.stop(FADE_FROM, 0f),
-        Expression.stop(MapIds.LABEL_MIN_ZOOM, opacity),
-    )
+    private fun fade(opacity: Float) = MapIds.labelFade(opacity)
 
     /** Fills are this share of the chosen opacity, so the map underneath stays readable. */
     private const val FILL_SHARE = 0.04f
