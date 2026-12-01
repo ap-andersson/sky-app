@@ -16,6 +16,11 @@
 
 ---
 
+> [!NOTE]
+> This project is vibe-coded: it was built in conversation with
+> [Claude Code](https://claude.com/claude-code), with the owner deciding what to build and
+> testing it on a real phone, and Claude writing the code.
+
 Sky App is a native Android client for a small family of self-hosted services around an
 ADS-B receiver. It reads the same data as the receiver's tar1090 web page, but is built for
 a phone: a full-screen map, one-handed controls and push notifications.
