@@ -1,5 +1,7 @@
 package se.andynet.skyapp.data.adsb
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.async
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -94,9 +96,16 @@ class AdsbApi(private val baseUrl: () -> String) {
      * The recent trace of one aircraft (readsb `trace_recent`), oldest first.
      * Each entry is `[secondsAfterTimestamp, lat, lon, alt|"ground"|null, ...]`.
      */
-    suspend fun recentTrace(hex: String): List<TrailPoint> {
+    suspend fun recentTrace(hex: String): List<TrailPoint> = coroutineScope {
+        // As tar1090: trace_full holds the whole time readsb has kept (it's written now and
+        // then), trace_recent the last few minutes since. Together they're the full track.
         val h = hex.lowercase()
-        return parseTrace(Http.getText("${baseUrl()}/data/traces/${h.takeLast(2)}/trace_recent_$h.json"))
+        val dir = "${baseUrl()}/data/traces/${h.takeLast(2)}"
+        val full = async { Http.getTextOrNull("$dir/trace_full_$h.json")?.let { runCatching { parseTrace(it) }.getOrNull() } }
+        val recent = parseTrace(Http.getText("$dir/trace_recent_$h.json"))
+        val older = full.await().orEmpty()
+        val start = recent.firstOrNull()?.t ?: Double.MAX_VALUE
+        older.filter { it.t < start } + recent
     }
 
     /**
