@@ -53,8 +53,8 @@ func TestFormat(t *testing.T) {
 		Lat: fp(58.5), Lon: fp(15.6), Source: "mlat"}
 	ctx := &rules.Ctx{A: &a, Home: &rules.LatLon{Lat: 58.4, Lon: 15.6}}
 	m := Format(engine.Event{Rule: r, Aircraft: a, Ctx: ctx}, "sky-alert", "https://adsb.example/")
-	want := "LOCKHEED C-130 Hercules (C130)\n84-0001 · SVF881 · 4AB123\n3500 ft · 250 kt · sq 7700 · EMERGENCY GENERAL · 11 km N · mlat"
-	if m.Title != "Military: 84-0001" || m.Message != want || m.Priority != 4 || m.Topic != "sky-alert" ||
+	want := "LOCKHEED C-130 Hercules (C130)\n84-0001\n3500 ft · 250 kt · sq 7700 · EMERGENCY GENERAL · mlat"
+	if m.Title != "SVF881 (Military)" || m.Message != want || m.Priority != 4 || m.Topic != "sky-alert" ||
 		m.Click != "https://adsb.example/?icao=4ab123" {
 		t.Errorf("got %+v\nmessage:\n%s", m, m.Message)
 	}
@@ -84,7 +84,19 @@ func TestFormatRoute(t *testing.T) {
 	a := aircraft.Aircraft{Hex: "4ac9e1", Flight: "SAS123", Route: &aircraft.Route{Airports: []aircraft.Airport{
 		{ICAO: "ESSA", IATA: "ARN", Location: "Stockholm"}, {ICAO: "EKCH", Location: "Copenhagen"}}}}
 	m := Format(engine.Event{Rule: r, Aircraft: a, Ctx: &rules.Ctx{A: &a}}, "t", "")
-	if want := "SAS123 · 4AC9E1\n?? Stockholm ARN → Copenhagen EKCH"; m.Message != want {
-		t.Errorf("message:\n%s\nwant:\n%s", m.Message, want)
+	if want := "?? Stockholm ARN → Copenhagen EKCH"; m.Message != want || m.Title != "SAS123" {
+		t.Errorf("title %q, message:\n%s\nwant:\n%s", m.Title, m.Message, want)
+	}
+}
+
+func TestFormatRegWhenNoCallsign(t *testing.T) {
+	r, err := rules.Compile(rules.Rule{ID: "x", Name: "Sb", Match: rules.Node{Op: "all", Items: []rules.Node{{Field: "military", Cmp: "is"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := aircraft.Aircraft{Hex: "4a81f4", Reg: "100008", TypeCode: "SF34", Desc: "SAAB 340", GS: fp(11), OnGround: true}
+	m := Format(engine.Event{Rule: r, Aircraft: a, Ctx: &rules.Ctx{A: &a}}, "t", "")
+	if want := "SAAB 340 (SF34)\non ground · 11 kt"; m.Title != "100008 (Sb)" || m.Message != want {
+		t.Errorf("title %q, message:\n%s", m.Title, m.Message)
 	}
 }

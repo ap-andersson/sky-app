@@ -2,7 +2,6 @@ package notify
 
 import (
 	"fmt"
-	"math"
 	"net/url"
 	"strings"
 	"time"
@@ -17,21 +16,26 @@ func Format(ev engine.Event, defaultTopic, linkBase string) Message {
 	a := ev.Aircraft
 	r := ev.Rule
 
-	ident := firstNonEmpty(a.Reg, a.Callsign(), strings.ToUpper(a.Hex))
+	// Title: who it is, then which rule, e.g. "KLM1245 (To/from Linköping)". The callsign
+	// is what's on the radio; the registration stands in when there's none.
+	ident := firstNonEmpty(a.Callsign(), a.Reg, strings.ToUpper(a.Hex))
 	title := ident
 	if r.Name != "" && !strings.EqualFold(r.Name, ident) {
-		title = r.Name + ": " + ident
+		title = ident + " (" + r.Name + ")"
 	}
 
+	// Body: route, type, registration (when the title shows the callsign), then numbers.
 	var lines []string
+	if s := routeLine(a.Route); s != "" {
+		lines = append(lines, s)
+	}
 	if a.Desc != "" && a.TypeCode != "" {
 		lines = append(lines, fmt.Sprintf("%s (%s)", a.Desc, a.TypeCode))
 	} else if s := firstNonEmpty(a.Desc, a.TypeCode); s != "" {
 		lines = append(lines, s)
 	}
-	lines = append(lines, join(" · ", a.Reg, a.Callsign(), strings.ToUpper(a.Hex)))
-	if s := routeLine(a.Route); s != "" {
-		lines = append(lines, s)
+	if a.Reg != "" && a.Reg != ident {
+		lines = append(lines, a.Reg)
 	}
 
 	var info []string
@@ -49,13 +53,6 @@ func Format(ev engine.Event, defaultTopic, linkBase string) Message {
 	}
 	if a.Emergency != "" && a.Emergency != "none" {
 		info = append(info, "EMERGENCY "+strings.ToUpper(a.Emergency))
-	}
-	if d, ok := ev.Ctx.DistanceKm(); ok {
-		s := fmt.Sprintf("%.0f km", d)
-		if b, ok := ev.Ctx.BearingDeg(); ok {
-			s += " " + compass(b)
-		}
-		info = append(info, s)
 	}
 	if a.Source == "mlat" || strings.HasPrefix(a.Source, "tisb") {
 		info = append(info, a.Source)
@@ -150,9 +147,4 @@ func join(sep string, ss ...string) string {
 		}
 	}
 	return strings.Join(out, sep)
-}
-
-func compass(deg float64) string {
-	dirs := []string{"N", "NE", "E", "SE", "S", "SW", "W", "NW"}
-	return dirs[int(math.Round(deg/45))%8]
 }
