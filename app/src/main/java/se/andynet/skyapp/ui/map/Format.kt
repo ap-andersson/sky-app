@@ -77,6 +77,17 @@ object Fmt {
         }
     }
 
+    /**
+     * Sweden's transition altitude: 5000 ft unless an area publishes another (AIP ES ENR 1.7,
+     * "the highest of 5000 ft AMSL or 3000 ft AGL"). Below it ATC gives altitudes in feet,
+     * above it flight levels.
+     */
+    const val TRANSITION_ALTITUDE_FT = 5000
+
+    /** "FL347" at or above the transition altitude, "2625ft" below it, as ATC would say it. */
+    fun labelAltitude(ft: Int): String =
+        if (ft >= TRANSITION_ALTITUDE_FT) "FL" + (ft / 100).toString().padStart(3, '0') else "${ft}ft"
+
     /** Map label: identity on the first line, the route on its own line, numbers last. */
     fun label(a: Aircraft, fields: Set<LabelField>, route: Route? = null): String {
         if (fields.isEmpty()) return ""
@@ -89,7 +100,7 @@ object Fmt {
             if (LabelField.ALTITUDE in fields) {
                 when {
                     a.onGround -> add("GND")
-                    a.altitude != null -> add("FL" + (a.altitude / 100).toString().padStart(3, '0'))
+                    a.altitude != null -> add(labelAltitude(a.altitude))
                 }
             }
             if (LabelField.SPEED in fields) a.groundSpeed?.let { add("${it.roundToInt()}kt") }
