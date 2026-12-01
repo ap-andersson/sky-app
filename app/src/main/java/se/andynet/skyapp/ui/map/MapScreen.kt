@@ -256,6 +256,7 @@ fun MapScreen(
     }
     LaunchedEffect(style, aipKeyState, aip, dark) {
         val s = style ?: return@LaunchedEffect
+        if (!s.isFullyLoaded) return@LaunchedEffect
         AipMapLayers.apply(s, if (aipKeyState == AipKeyState.AVAILABLE) aipKey else null, aip, dark)
     }
 
@@ -284,7 +285,7 @@ fun MapScreen(
         }
     }
 
-    LaunchedEffect(style, settings.iconScale) { style?.let { applySettings(it, settings) } }
+    LaunchedEffect(style, settings.iconScale) { style?.takeIf { it.isFullyLoaded }?.let { applySettings(it, settings) } }
 
     // Push data to the map whenever state or relevant settings change.
     LaunchedEffect(style) {
@@ -294,6 +295,9 @@ fun MapScreen(
             .map { (st, se, fi) -> buildFeatures(st, se, fi) }
             .flowOn(Dispatchers.Default)
             .collect { f ->
+                // A newer style is loading (map style switched): this one can't be touched any
+                // more, and this effect is about to be restarted for the new one.
+                if (!s.isFullyLoaded) return@collect
                 if (f.glow != null && f.glow != glow) {
                     glow = f.glow
                     setSelectionGlow(context, s, f.glow.first, f.glow.second)

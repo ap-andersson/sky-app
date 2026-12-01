@@ -186,6 +186,7 @@ fun AreaEditor(initial: Region?, mapVm: MapViewModel, onDone: (Region?) -> Unit,
     // Redraw the area, its handles and the aircraft whenever they change.
     LaunchedEffect(style, region, state.aircraft) {
         val s = style ?: return@LaunchedEffect
+        if (!s.isFullyLoaded) return@LaunchedEffect
         val ring = outline(region).map { Point.fromLngLat(it.second, it.first) }
         val area = if (ring.size >= 3) listOf(Feature.fromGeometry(Polygon.fromLngLats(listOf(ring + ring.first()))))
         else if (ring.size == 2) listOf(Feature.fromGeometry(LineString.fromLngLats(ring))) else emptyList()
