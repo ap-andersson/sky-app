@@ -12,6 +12,7 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression.concat
 import org.maplibre.android.style.expressions.Expression.eq
 import org.maplibre.android.style.expressions.Expression.product
+import org.maplibre.android.style.expressions.Expression.switchCase
 import androidx.annotation.DrawableRes
 import org.maplibre.android.style.expressions.Expression.get
 import org.maplibre.android.style.expressions.Expression.literal
@@ -98,6 +99,7 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
         val plane = planeBitmap(context, cls.drawable)
         style.addImage(iconId(cls), plane, true)
         style.addImage(iconId(cls) + BORDER_SUFFIX, outlineBitmap(context, plane, BORDER_DP), true)
+        style.addImage(iconId(cls) + SELECTED_BORDER_SUFFIX, outlineBitmap(context, plane, SELECTED_BORDER_DP), true)
     }
 
     style.addSource(GeoJsonSource(MapIds.SRC_TRAILS))
@@ -167,7 +169,13 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
     // light map. Same fattened-plane trick as the selection outline, just thinner.
     style.addLayer(
         SymbolLayer(MapIds.LYR_AIRCRAFT_BORDER, MapIds.SRC_AIRCRAFT).withProperties(
-            iconImage(concat(get("icon"), literal(BORDER_SUFFIX))),
+            // The selected plane gets a bolder border, so it stands out against its glow.
+            iconImage(
+                switchCase(
+                    isSelected(), concat(get("icon"), literal(SELECTED_BORDER_SUFFIX)),
+                    concat(get("icon"), literal(BORDER_SUFFIX)),
+                )
+            ),
             iconRotate(get("track")),
             iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
             iconAllowOverlap(true),
@@ -224,6 +232,9 @@ const val DIM_OPACITY = 0.45f
 // The bitmap is 2x for sharpness (0.5); 100 % is what used to be 120 %.
 private const val BASE_ICON_SIZE = 0.5f * OLD_ICON_SCALE_FACTOR
 private const val BORDER_SUFFIX = "-border"
+private const val SELECTED_BORDER_SUFFIX = "-border-selected"
+/** The selected plane is drawn this much larger (with its border and glow). */
+private const val SELECTED_SCALE = 1.25f
 private const val SELECTION_GLOW = "selection-glow"
 /** The selection glow: its strength, and how far it spreads around the plane (dp on screen). */
 private const val GLOW_OPACITY = 0.9f
@@ -234,7 +245,12 @@ private const val GLOW_LAYERS = 3
 fun iconId(cls: IconClass) = "ac-" + cls.id
 
 /** Icon size: the user's scale times the class scale (feature property "size"). */
-private fun iconSizeExpr(userScale: Float) = product(literal(userScale * BASE_ICON_SIZE), get("size"))
+private fun iconSizeExpr(userScale: Float) = product(
+    literal(userScale * BASE_ICON_SIZE), get("size"),
+    switchCase(isSelected(), literal(SELECTED_SCALE), literal(1f)),
+)
+
+private fun isSelected() = eq(get("selected"), literal(true))
 
 /** Label offset in ems: clear of the icon's right edge (the icon is ~29 dp at 100 %). */
 private fun labelOffset(iconScale: Float) = arrayOf(1.6f * OLD_ICON_SCALE_FACTOR * iconScale + 0.3f, 0f)
@@ -285,6 +301,8 @@ fun setSelectionGlow(context: Context, style: Style, cls: IconClass, color: Stri
 
 /** The thin border on every plane. */
 private const val BORDER_DP = 0.6f
+/** The selected plane's border. */
+private const val SELECTED_BORDER_DP = 1.1f
 
 /** A gap longer than this between two points is drawn dotted ("no data here"). */
 private const val DOTTED_GAP_S = 60.0
