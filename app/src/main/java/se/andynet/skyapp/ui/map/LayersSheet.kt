@@ -32,15 +32,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import se.andynet.skyapp.data.AipCategory
 import se.andynet.skyapp.data.AipSettings
+import se.andynet.skyapp.data.MapStyle
 import kotlin.math.roundToInt
 
 /** Whether the openAIP key could be read from tar1090. */
 enum class AipKeyState { LOADING, AVAILABLE, MISSING }
 
-/** Map layers (PLAN.md D47): openAIP on/off, its groups, and how strongly it's drawn. */
+/** Map layers: the base map style (D48), and openAIP on/off, its groups and how strongly it's drawn (D47). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LayersSheet(
+    mapStyle: MapStyle,
+    onMapStyle: (MapStyle) -> Unit,
     aip: AipSettings,
     keyState: AipKeyState,
     onEnabled: (Boolean) -> Unit,
@@ -60,6 +63,13 @@ fun LayersSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Map layers", style = MaterialTheme.typography.titleLarge)
+
+            Text("Map style", style = MaterialTheme.typography.titleMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (st in MapStyle.entries) {
+                    FilterChip(selected = st == mapStyle, onClick = { onMapStyle(st) }, label = { Text(st.title) })
+                }
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Aviation map (openAIP)", style = MaterialTheme.typography.titleMedium)

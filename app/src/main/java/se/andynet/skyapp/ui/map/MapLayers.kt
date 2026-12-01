@@ -61,21 +61,10 @@ import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.data.OLD_ICON_SCALE_FACTOR
 import se.andynet.skyapp.data.adsb.TrailPoint
 
-/** OpenFreeMap styles (PLAN.md D2). No API key needed. */
-object MapStyles {
-    const val DARK = "https://tiles.openfreemap.org/styles/dark"
-    const val LIGHT = "https://tiles.openfreemap.org/styles/positron"
-
-    /** The styles' own background colours, shown while a style loads. */
-    const val DARK_BACKGROUND = 0xFF0C0C0C.toInt()
-    const val LIGHT_BACKGROUND = 0xFFF2F3F0.toInt()
-}
-
 object MapIds {
     const val SRC_AIRCRAFT = "aircraft"
     const val SRC_TRAILS = "trails"
     const val SRC_SELECTED_TRAIL = "selected-trail"
-    const val SRC_RECEIVER = "receiver"
     const val SRC_HEADING = "heading-line"
     const val SRC_TRAIL_GAPS = "trail-gaps"
     const val SRC_HEADING_TICKS = "heading-ticks"
@@ -83,7 +72,6 @@ object MapIds {
     const val LYR_LABELS = "aircraft-labels"
     const val LYR_TRAILS = "trails"
     const val LYR_SELECTED_TRAIL = "selected-trail"
-    const val LYR_RECEIVER = "receiver"
     const val LYR_HEADING = "heading-line"
     const val LYR_TRAIL_GAPS = "trail-gaps"
     const val LYR_HEADING_TICKS = "heading-ticks"
@@ -115,7 +103,6 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
 
     style.addSource(GeoJsonSource(MapIds.SRC_TRAILS))
     style.addSource(GeoJsonSource(MapIds.SRC_SELECTED_TRAIL))
-    style.addSource(GeoJsonSource(MapIds.SRC_RECEIVER))
     style.addSource(GeoJsonSource(MapIds.SRC_HEADING))
     style.addSource(GeoJsonSource(MapIds.SRC_TRAIL_GAPS))
     style.addSource(GeoJsonSource(MapIds.SRC_HEADING_TICKS))
@@ -153,14 +140,6 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             circleColor(toColor(get("color"))),
             circleStrokeColor(if (dark) "#0F1117" else "#FFFFFF"),
             circleStrokeWidth(1f),
-        )
-    )
-    style.addLayer(
-        CircleLayer(MapIds.LYR_RECEIVER, MapIds.SRC_RECEIVER).withProperties(
-            circleRadius(5f),
-            circleColor(if (dark) "#FFFFFF" else "#202020"),
-            circleStrokeColor(if (dark) "#202020" else "#FFFFFF"),
-            circleStrokeWidth(2f),
         )
     )
     // Glow under the selected aircraft, in its own colour (PLAN.md D44). Its image is drawn

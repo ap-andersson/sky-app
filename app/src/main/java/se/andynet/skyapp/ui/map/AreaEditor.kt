@@ -102,7 +102,8 @@ fun AreaEditor(initial: Region?, mapVm: MapViewModel, onDone: (Region?) -> Unit,
     val context = LocalContext.current
     val settings by mapVm.settings.collectAsStateWithLifecycle()
     val state by mapVm.state.collectAsStateWithLifecycle()
-    val dark = isDark(settings.theme)
+    val mapStyle = settings.mapStyle.resolve(isDark(settings.theme))
+    val dark = mapStyle.dark
 
     // Start: the given area, else a circle around the middle of the live map (or the receiver).
     var region by remember {
@@ -123,7 +124,7 @@ fun AreaEditor(initial: Region?, mapVm: MapViewModel, onDone: (Region?) -> Unit,
 
     val mapView = remember {
         MapLibre.getInstance(context)
-        val bg = if (dark) MapStyles.DARK_BACKGROUND else MapStyles.LIGHT_BACKGROUND
+        val bg = mapStyle.background
         MapView(context, MapLibreMapOptions.createFromAttributes(context).foregroundLoadColor(bg)).apply {
             setBackgroundColor(bg)
             onCreate(null); onStart(); onResume()
@@ -138,7 +139,7 @@ fun AreaEditor(initial: Region?, mapVm: MapViewModel, onDone: (Region?) -> Unit,
             m.uiSettings.isLogoEnabled = false
             m.uiSettings.isRotateGesturesEnabled = false
             m.uiSettings.isTiltGesturesEnabled = false
-            m.setStyle(Style.Builder().fromUri(if (dark) MapStyles.DARK else MapStyles.LIGHT)) { s ->
+            m.setStyle(Style.Builder().fromUri(mapStyle.url!!)) { s ->
                 s.addSource(GeoJsonSource(SRC_AREA))
                 s.addSource(GeoJsonSource(SRC_PLANES))
                 s.addSource(GeoJsonSource(SRC_HANDLES))

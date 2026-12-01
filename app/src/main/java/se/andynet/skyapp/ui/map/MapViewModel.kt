@@ -376,6 +376,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     val layersOpen: StateFlow<Boolean> = _layersOpen.asStateFlow()
     fun setLayersOpen(open: Boolean) { _layersOpen.value = open }
 
+    fun setMapStyle(style: se.andynet.skyapp.data.MapStyle) = viewModelScope.launch { settingsRepo.setMapStyle(style) }
     fun setAipEnabled(on: Boolean) = viewModelScope.launch { settingsRepo.setAipEnabled(on) }
     fun setAipCategories(c: Set<se.andynet.skyapp.data.AipCategory>) = viewModelScope.launch { settingsRepo.setAipCategories(c) }
     fun setAipOpacity(o: Float) = viewModelScope.launch { settingsRepo.setAipOpacity(o) }

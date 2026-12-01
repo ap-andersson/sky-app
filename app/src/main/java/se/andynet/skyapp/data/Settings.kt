@@ -69,7 +69,25 @@ data class AppSettings(
     val alertsUrl: String = Defaults.ALERTS_URL,
     /** openAIP aviation layer over the map (PLAN.md D47). */
     val aip: AipSettings = AipSettings(),
+    /** The base map (PLAN.md D48): AUTO follows the app theme. */
+    val mapStyle: MapStyle = MapStyle.AUTO,
 )
+
+/**
+ * Base map styles (PLAN.md D48), all OpenFreeMap vector styles (free, no key). AUTO picks
+ * Dark or Light by the app theme; any other one is used whatever the theme.
+ */
+enum class MapStyle(val title: String, val url: String?, val dark: Boolean, val background: Int) {
+    AUTO("Follow theme", null, false, 0),
+    DARK("Dark", "https://tiles.openfreemap.org/styles/dark", true, 0xFF0C0C0C.toInt()),
+    LIGHT("Light", "https://tiles.openfreemap.org/styles/positron", false, 0xFFF2F3F0.toInt()),
+    LIBERTY("Liberty", "https://tiles.openfreemap.org/styles/liberty", false, 0xFFF8F4F0.toInt()),
+    BRIGHT("Bright", "https://tiles.openfreemap.org/styles/bright", false, 0xFFF8F4F0.toInt()),
+    FIORD("Fiord", "https://tiles.openfreemap.org/styles/fiord", true, 0xFF45516E.toInt());
+
+    /** The style actually shown: AUTO turned into Dark or Light. */
+    fun resolve(appDark: Boolean): MapStyle = if (this == AUTO) (if (appDark) DARK else LIGHT) else this
+}
 
 /**
  * This device's push registration (PLAN.md D35): the UnifiedPush endpoint and Web Push keys
@@ -106,6 +124,7 @@ class SettingsRepository(private val context: Context) {
         val HEADING_LINE_MINUTES = intPreferencesKey("heading_line_minutes")
         val UNKNOWN_TYPES = stringPreferencesKey("unknown_types")
         val DIM_FILTERED = booleanPreferencesKey("dim_filtered")
+        val MAP_STYLE = stringPreferencesKey("map_style")
         val AIP_ENABLED = booleanPreferencesKey("aip_enabled")
         val AIP_CATEGORIES = stringPreferencesKey("aip_categories")
         val AIP_OPACITY = floatPreferencesKey("aip_opacity")
@@ -149,6 +168,7 @@ class SettingsRepository(private val context: Context) {
             } ?: AipCategory.DEFAULTS,
             opacity = this[Keys.AIP_OPACITY] ?: AipSettings().opacity,
         ),
+        mapStyle = this[Keys.MAP_STYLE]?.let { n -> MapStyle.entries.firstOrNull { it.name == n } } ?: MapStyle.AUTO,
     )
 
     suspend fun setTheme(mode: ThemeMode) = context.dataStore.edit { it[Keys.THEME] = mode.name }
@@ -202,6 +222,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setDimFiltered(dim: Boolean) = context.dataStore.edit { it[Keys.DIM_FILTERED] = dim }
+
+    suspend fun setMapStyle(style: MapStyle) = context.dataStore.edit { it[Keys.MAP_STYLE] = style.name }
 
     suspend fun setAipEnabled(on: Boolean) = context.dataStore.edit { it[Keys.AIP_ENABLED] = on }
     suspend fun setAipCategories(c: Set<AipCategory>) =

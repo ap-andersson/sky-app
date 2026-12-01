@@ -108,7 +108,9 @@ fun MapScreen(
     val activeFilter by vm.activeFilter.collectAsStateWithLifecycle()
     val saved by vm.savedFilters.collectAsStateWithLifecycle()
     val filtersOpen by vm.filtersOpen.collectAsStateWithLifecycle()
-    val dark = isDark(settings.theme)
+    // The base map (D48); `dark` is whether it's a dark map, which sets label and border colours.
+    val mapStyle = settings.mapStyle.resolve(isDark(settings.theme))
+    val dark = mapStyle.dark
     var expanded by rememberSaveable { mutableStateOf(false) }
 
     // Poll only while the map is showing and the app is in the foreground. On return after
@@ -121,7 +123,7 @@ fun MapScreen(
         MapLibre.getInstance(context)
         // Until the style has loaded, MapLibre paints the "foreground load colour" (white by
         // default), which flashed every time the Map tab came back. Use the style's background.
-        val loadColor = if (dark) MapStyles.DARK_BACKGROUND else MapStyles.LIGHT_BACKGROUND
+        val loadColor = mapStyle.background
         val options = MapLibreMapOptions.createFromAttributes(context).foregroundLoadColor(loadColor)
         MapView(context, options).apply {
             setBackgroundColor(loadColor)
@@ -193,10 +195,10 @@ fun MapScreen(
     }
 
     // (Re)load the style when the theme changes.
-    LaunchedEffect(map, dark) {
+    LaunchedEffect(map, mapStyle) {
         val m = map ?: return@LaunchedEffect
         style = null
-        m.setStyle(Style.Builder().fromUri(if (dark) MapStyles.DARK else MapStyles.LIGHT)) { s ->
+        m.setStyle(Style.Builder().fromUri(mapStyle.url!!)) { s ->
             setupStyle(context, s, dark, currentSettings)
             style = s
         }
@@ -299,7 +301,6 @@ fun MapScreen(
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_AIRCRAFT)?.setGeoJson(featureCollection(f.aircraft))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_TRAILS)?.setGeoJson(featureCollection(f.trails))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_SELECTED_TRAIL)?.setGeoJson(featureCollection(f.selectedTrail))
-                s.getSourceAs<GeoJsonSource>(MapIds.SRC_RECEIVER)?.setGeoJson(featureCollection(f.receiver))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_HEADING)?.setGeoJson(featureCollection(f.heading))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_TRAIL_GAPS)?.setGeoJson(featureCollection(f.gaps))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_HEADING_TICKS)?.setGeoJson(featureCollection(f.headingTicks))
@@ -389,6 +390,8 @@ fun MapScreen(
         )
         val layersOpen by vm.layersOpen.collectAsStateWithLifecycle()
         if (layersOpen) LayersSheet(
+            mapStyle = settings.mapStyle,
+            onMapStyle = vm::setMapStyle,
             aip = aip,
             keyState = aipKeyState,
             onEnabled = vm::setAipEnabled,
@@ -541,11 +544,8 @@ private fun historyFeatures(st: MapUiState, h: HistoryTrack): MapFeatures {
         addStringProperty("label", h.title)
         addBooleanProperty("selected", true)
     }
-    val receiver = st.receiver?.let { r ->
-        if (r.lat != null && r.lon != null) listOf(Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat))) else null
-    }.orEmpty()
     val glow = AircraftIcons.classify(h.typeCode, null).cls to AltitudeColors.hex(last.alt, last.onGround)
-    return MapFeatures(listOf(plane), emptyList(), line, receiver, gaps = gaps, glow = glow)
+    return MapFeatures(listOf(plane), emptyList(), line, gaps = gaps, glow = glow)
 }
 
 private fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -559,7 +559,6 @@ private class MapFeatures(
     val aircraft: List<Feature>,
     val trails: List<Feature>,
     val selectedTrail: List<Feature>,
-    val receiver: List<Feature>,
     val heading: List<Feature> = emptyList(),
     val headingTicks: List<Feature> = emptyList(),
     val gaps: List<Feature> = emptyList(),
@@ -600,9 +599,6 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
     }
     val selectedTrail = ArrayList<Feature>()
     trailFeatures(st.selectedTrail, selectedTrail, gaps)
-    val receiver = st.receiver?.let { r ->
-        if (r.lat != null && r.lon != null) listOf(Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat))) else null
-    }.orEmpty()
     // Heading line for the selected plane only (D29), not on the ground.
     val heading = ArrayList<Feature>()
     val ticks = ArrayList<Feature>()
@@ -617,7 +613,7 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
     val glow = st.aircraft.firstOrNull { it.hex == st.selectedHex }?.let {
         AircraftIcons.classify(it.typeCode, it.category).cls to AltitudeColors.hex(it.altitude, it.onGround)
     }
-    return MapFeatures(aircraft, trails, selectedTrail, receiver, heading, ticks, gaps, glow)
+    return MapFeatures(aircraft, trails, selectedTrail, heading, ticks, gaps, glow)
 }
 
 /** How long the camera takes to glide to a followed plane's new position (it moves once a second). */
