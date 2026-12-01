@@ -142,7 +142,7 @@ object AipMapLayers {
     )
 
     /** Fills are this share of the chosen opacity, so the map underneath stays readable. */
-    private const val FILL_SHARE = 0.12f
+    private const val FILL_SHARE = 0.04f
 
     private fun fillId(c: AipCategory) = "aip-fill-" + c.id
     private fun lineId(c: AipCategory) = "aip-line-" + c.id
