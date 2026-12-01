@@ -57,10 +57,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import android.graphics.PointF
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
@@ -125,6 +127,8 @@ fun MapScreen(
         }
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    /** True from the start of a touch gesture on the map until the camera settles. */
+    var userMoving by remember { mutableStateOf(false) }
     var style by remember { mutableStateOf<Style?>(null) }
     val currentSettings by rememberUpdatedState(settings)
 
@@ -163,6 +167,23 @@ fun MapScreen(
                     }
                 vm.select(hit?.getStringProperty("hex"))
                 true
+            }
+            // Following stops when the user pans away from the plane (zoom and rotate keep the
+            // middle while following, see the focal point below, so they don't count).
+            m.addOnCameraMoveStartedListener { reason ->
+                if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) userMoving = true
+            }
+            m.addOnCameraIdleListener {
+                if (!userMoving) return@addOnCameraIdleListener
+                userMoving = false
+                if (!vm.following.value) return@addOnCameraIdleListener
+                val st = vm.state.value
+                val a = st.aircraft.firstOrNull { it.hex == st.selectedHex } ?: return@addOnCameraIdleListener
+                val p = m.projection.toScreenLocation(LatLng(a.lat!!, a.lon!!))
+                val dx = p.x - mapView.width / 2f
+                val dy = p.y - mapView.height / 2f
+                val limit = 48 * context.resources.displayMetrics.density
+                if (dx * dx + dy * dy > limit * limit) vm.setFollowing(false)
             }
             map = m
         }
@@ -216,6 +237,21 @@ fun MapScreen(
         val top = topInsetPx + with(density) { 96.dp.roundToPx() }
         val bottom = with(density) { bottomInset.roundToPx() } + pad
         m.easeCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad, top, pad, bottom), 600)
+    }
+
+    // Follow the selected aircraft (D45): keep it in the middle as it moves. Pinch zoom and
+    // rotation turn around the middle meanwhile, so the plane stays put.
+    val following by vm.following.collectAsStateWithLifecycle()
+    LaunchedEffect(map, following) {
+        val m = map ?: return@LaunchedEffect
+        m.uiSettings.focalPoint = if (following) PointF(mapView.width / 2f, mapView.height / 2f) else null
+        if (!following) return@LaunchedEffect
+        vm.state
+            .map { st -> st.aircraft.firstOrNull { it.hex == st.selectedHex }?.let { LatLng(it.lat!!, it.lon!!) } }
+            .distinctUntilChanged()
+            .collect { p ->
+                if (p != null && !userMoving) m.easeCamera(CameraUpdateFactory.newLatLng(p), FOLLOW_EASE_MS)
+            }
     }
 
     // Jump to an aircraft picked in the filter sheet's search.
@@ -312,6 +348,8 @@ fun MapScreen(
             onDismiss = { vm.select(null); expanded = false },
             onShowHistory = { hex -> expanded = false; vm.select(null); onShowHistory(hex) },
             onCreateAlert = onCreateAlert,
+            following = following,
+            onFollowChange = vm::setFollowing,
         )
         LaunchedEffect(state.selectedHex) { if (state.selectedHex == null) expanded = false }
         if (filtersOpen) FilterSheet(
@@ -529,3 +567,6 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
     }
     return MapFeatures(aircraft, trails, selectedTrail, receiver, heading, ticks, gaps, glow)
 }
+
+/** How long the camera takes to glide to a followed plane's new position (it moves once a second). */
+private const val FOLLOW_EASE_MS = 900

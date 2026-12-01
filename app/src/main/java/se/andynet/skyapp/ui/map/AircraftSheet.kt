@@ -92,6 +92,9 @@ fun AircraftSheet(
     onShowHistory: (String) -> Unit = {},
     /** "Alert" button: make an alert rule for this aircraft. */
     onCreateAlert: (Aircraft) -> Unit = {},
+    /** Whether the map follows this aircraft, and the button that turns it on and off. */
+    following: Boolean = false,
+    onFollowChange: (Boolean) -> Unit = {},
 ) {
     // Keep showing the last aircraft while the sheet slides away.
     var shown by remember { mutableStateOf<Aircraft?>(null) }
@@ -165,7 +168,7 @@ fun AircraftSheet(
                                     .size(width = 36.dp, height = 4.dp)
                                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape)
                             )
-                            SheetHeader(a, route, photo, thumbAlpha = 1f - progress)
+                            SheetHeader(a, route, photo, thumbAlpha = 1f - progress, following = following, onFollowChange = onFollowChange)
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -194,7 +197,10 @@ fun AircraftSheet(
 }
 
 @Composable
-private fun SheetHeader(a: Aircraft, route: Route?, photo: Photo?, thumbAlpha: Float) {
+private fun SheetHeader(
+    a: Aircraft, route: Route?, photo: Photo?, thumbAlpha: Float,
+    following: Boolean, onFollowChange: (Boolean) -> Unit,
+) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
@@ -215,12 +221,34 @@ private fun SheetHeader(a: Aircraft, route: Route?, photo: Photo?, thumbAlpha: F
                 )
             }
         }
+        FollowButton(following, onFollowChange, Modifier.padding(horizontal = 10.dp))
         if (photo != null && thumbAlpha > 0.01f) {
             AsyncImage(
                 model = photo.thumbnailUrl,
                 contentDescription = "Photo of the aircraft",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.alpha(thumbAlpha).width(120.dp).aspectRatio(1.5f).clip(RoundedCornerShape(10.dp)),
+            )
+        }
+    }
+}
+
+/** Round toggle: the map keeps the plane in the middle while it's on. */
+@Composable
+private fun FollowButton(on: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = { onChange(!on) },
+        shape = CircleShape,
+        color = if (on) colors.primary else colors.surfaceVariant,
+        contentColor = if (on) colors.onPrimary else colors.onSurfaceVariant,
+        modifier = modifier.size(44.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(if (on) AppIcons.LocateFixed else AppIcons.Locate),
+                contentDescription = if (on) "Stop following" else "Follow",
+                modifier = Modifier.size(22.dp),
             )
         }
     }

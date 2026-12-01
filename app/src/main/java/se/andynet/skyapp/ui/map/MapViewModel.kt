@@ -371,8 +371,17 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
 
     fun clearHistory() = _state.update { it.copy(historyTrack = null) }
 
+    /** The map keeps the selected aircraft in the middle (PLAN.md D45). Off when the selection changes. */
+    private val _following = MutableStateFlow(false)
+    val following: StateFlow<Boolean> = _following.asStateFlow()
+
+    fun setFollowing(on: Boolean) {
+        _following.value = on && _state.value.selectedHex != null
+    }
+
     fun select(hex: String?) {
         if (hex == _state.value.selectedHex) return
+        _following.value = false
         traceJob?.cancel()
         val live = hex?.let { trails[it]?.toList() }.orEmpty()
         _state.update { it.copy(selectedHex = hex, selectedTrail = live, selectedPhoto = null) }
