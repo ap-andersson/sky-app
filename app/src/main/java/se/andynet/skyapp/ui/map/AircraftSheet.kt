@@ -251,17 +251,12 @@ private fun SheetHeader(
 /** Shown after the callsign while the map follows the plane; tap it to stop. */
 @Composable
 private fun FollowingMark(onStop: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        onClick = onStop,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-        modifier = modifier.size(28.dp),
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(painterResource(AppIcons.LocateFixed), contentDescription = "Stop following", modifier = Modifier.size(18.dp))
-        }
-    }
+    Icon(
+        painterResource(AppIcons.MapPin),
+        contentDescription = "Stop following",
+        tint = MaterialTheme.colorScheme.primary,
+        modifier = modifier.clip(CircleShape).clickable(onClick = onStop).padding(4.dp).size(22.dp),
+    )
 }
 
 @Composable
