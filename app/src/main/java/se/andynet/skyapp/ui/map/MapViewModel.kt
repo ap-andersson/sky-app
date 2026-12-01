@@ -179,6 +179,8 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
             prev == null -> coveredFrom = now
             now - prev > GAP_S && keep > 0 -> backfill(maxOf(prev, now - keep), now)
         }
+        // The selected aircraft's full track gets the gap filled the same way.
+        if (prev != null && now - prev > GAP_S) _state.value.selectedHex?.let(::loadTrace)
 
         val showGround = settings.value.showGroundObjects
         val visible = list.filter {
@@ -381,7 +383,13 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
                 .getOrNull() ?: return@launch
             _state.update { if (it.selectedHex == hex) it.copy(selectedPhoto = photo) else it }
         }
-        if (hex == null || _state.value.receiver?.haveTraces == false) return
+        if (hex != null) loadTrace(hex)
+    }
+
+    /** Loads [hex]'s recent track from the server, under the live points newer than it. */
+    private fun loadTrace(hex: String) {
+        if (_state.value.receiver?.haveTraces == false) return
+        traceJob?.cancel()
         traceJob = viewModelScope.launch {
             val trace = runCatching { api.recentTrace(hex) }
                 .onFailure { e -> if (e !is CancellationException) Log.w(TAG, "trace $hex failed", e) }
