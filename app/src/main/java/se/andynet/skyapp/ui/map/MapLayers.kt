@@ -233,8 +233,6 @@ const val DIM_OPACITY = 0.45f
 private const val BASE_ICON_SIZE = 0.5f * OLD_ICON_SCALE_FACTOR
 private const val BORDER_SUFFIX = "-border"
 private const val SELECTED_BORDER_SUFFIX = "-border-selected"
-/** The selected plane is drawn this much larger (with its border and glow). */
-private const val SELECTED_SCALE = 1.25f
 private const val SELECTION_GLOW = "selection-glow"
 /** The selection glow: its strength, and how far it spreads around the plane (dp on screen). */
 private const val GLOW_OPACITY = 0.9f
@@ -245,10 +243,7 @@ private const val GLOW_LAYERS = 3
 fun iconId(cls: IconClass) = "ac-" + cls.id
 
 /** Icon size: the user's scale times the class scale (feature property "size"). */
-private fun iconSizeExpr(userScale: Float) = product(
-    literal(userScale * BASE_ICON_SIZE), get("size"),
-    switchCase(isSelected(), literal(SELECTED_SCALE), literal(1f)),
-)
+private fun iconSizeExpr(userScale: Float) = product(literal(userScale * BASE_ICON_SIZE), get("size"))
 
 private fun isSelected() = eq(get("selected"), literal(true))
 
