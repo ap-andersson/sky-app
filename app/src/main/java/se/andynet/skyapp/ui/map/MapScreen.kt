@@ -233,10 +233,15 @@ fun MapScreen(
     // Push data to the map whenever state or relevant settings change.
     LaunchedEffect(style) {
         val s = style ?: return@LaunchedEffect
+        var glow: Pair<IconClass, String>? = null
         combine(vm.state, vm.settings, vm.activeFilter) { st, se, fi -> Triple(st, se, fi) }
             .map { (st, se, fi) -> buildFeatures(st, se, fi) }
             .flowOn(Dispatchers.Default)
             .collect { f ->
+                if (f.glow != null && f.glow != glow) {
+                    glow = f.glow
+                    setSelectionGlow(context, s, f.glow.first, f.glow.second)
+                }
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_AIRCRAFT)?.setGeoJson(featureCollection(f.aircraft))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_TRAILS)?.setGeoJson(featureCollection(f.trails))
                 s.getSourceAs<GeoJsonSource>(MapIds.SRC_SELECTED_TRAIL)?.setGeoJson(featureCollection(f.selectedTrail))
@@ -449,7 +454,8 @@ private fun historyFeatures(st: MapUiState, h: HistoryTrack): MapFeatures {
     val receiver = st.receiver?.let { r ->
         if (r.lat != null && r.lon != null) listOf(Feature.fromGeometry(Point.fromLngLat(r.lon, r.lat))) else null
     }.orEmpty()
-    return MapFeatures(listOf(plane), emptyList(), line, receiver, gaps = gaps)
+    val glow = AircraftIcons.classify(h.typeCode, null).cls to AltitudeColors.hex(last.alt, last.onGround)
+    return MapFeatures(listOf(plane), emptyList(), line, receiver, gaps = gaps, glow = glow)
 }
 
 private fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
@@ -467,6 +473,8 @@ private class MapFeatures(
     val heading: List<Feature> = emptyList(),
     val headingTicks: List<Feature> = emptyList(),
     val gaps: List<Feature> = emptyList(),
+    /** The selected plane's icon class and colour, for its glow. */
+    val glow: Pair<IconClass, String>? = null,
 )
 
 private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings, filter: ActiveFilter): MapFeatures {
@@ -516,5 +524,8 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
                 AltitudeColors.hex(a.altitude, a.onGround), heading, ticks)
         }
     }
-    return MapFeatures(aircraft, trails, selectedTrail, receiver, heading, ticks, gaps)
+    val glow = st.aircraft.firstOrNull { it.hex == st.selectedHex }?.let {
+        AircraftIcons.classify(it.typeCode, it.category).cls to AltitudeColors.hex(it.altitude, it.onGround)
+    }
+    return MapFeatures(aircraft, trails, selectedTrail, receiver, heading, ticks, gaps, glow)
 }

@@ -2,7 +2,9 @@ package se.andynet.skyapp.ui.map
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
+import android.graphics.Paint
 import kotlin.math.cos
 import kotlin.math.sin
 import androidx.core.content.ContextCompat
@@ -96,7 +98,6 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
         val plane = planeBitmap(context, cls.drawable)
         style.addImage(iconId(cls), plane, true)
         style.addImage(iconId(cls) + BORDER_SUFFIX, outlineBitmap(context, plane, BORDER_DP), true)
-        style.addImage(iconId(cls) + OUTLINE_SUFFIX, outlineBitmap(context, plane, OUTLINE_DP), true)
     }
 
     style.addSource(GeoJsonSource(MapIds.SRC_TRAILS))
@@ -149,17 +150,17 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             circleStrokeWidth(2f),
         )
     )
-    // Outline under the selected aircraft: a slightly fattened plane in a light colour (dark on
-    // the light map), drawn below the normal icon so only its edge shows.
+    // Glow under the selected aircraft, in its own colour (PLAN.md D44). Its image is drawn
+    // for the one selected plane by [setSelectionGlow], so it can be a real soft blur.
     style.addLayer(
         SymbolLayer(MapIds.LYR_SELECTED_OUTLINE, MapIds.SRC_AIRCRAFT).withProperties(
-            iconImage(concat(get("icon"), literal(OUTLINE_SUFFIX))),
+            iconImage(SELECTION_GLOW),
             iconRotate(get("track")),
             iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP),
             iconAllowOverlap(true),
             iconIgnorePlacement(true),
             iconSize(iconSizeExpr(settings.iconScale)),
-            iconColor(if (dark) "#FFFFFF" else "#000000"),
+            iconOpacity(GLOW_OPACITY),
         ).withFilter(eq(get("selected"), literal(true)))
     )
     // Thin dark border around every plane, so light colours (yellow, cyan) stay visible on the
@@ -223,7 +224,11 @@ const val DIM_OPACITY = 0.45f
 // The bitmap is 2x for sharpness (0.5); 100 % is what used to be 120 %.
 private const val BASE_ICON_SIZE = 0.5f * OLD_ICON_SCALE_FACTOR
 private const val BORDER_SUFFIX = "-border"
-private const val OUTLINE_SUFFIX = "-outline"
+private const val SELECTION_GLOW = "selection-glow"
+/** The selection glow: its strength, and how far it spreads around the plane (dp on screen). */
+private const val GLOW_OPACITY = 0.9f
+private const val GLOW_SPREAD_DP = 7f
+private const val GLOW_LAYERS = 3
 
 /** Map image id of an icon class; features carry it in their "icon" property. */
 fun iconId(cls: IconClass) = "ac-" + cls.id
@@ -258,7 +263,26 @@ private fun outlineBitmap(context: Context, plane: Bitmap, widthDp: Float): Bitm
     return out
 }
 
-private const val OUTLINE_DP = 1.5f
+/**
+ * Draws the selected plane's glow: its [cls] shape blurred by [GLOW_SPREAD_DP], in [color]
+ * ("#RRGGBB"). Called when the selection or its colour changes; the glow layer shows it.
+ */
+fun setSelectionGlow(context: Context, style: Style, cls: IconClass, color: String) {
+    val plane = planeBitmap(context, cls.drawable)
+    val spread = context.resources.displayMetrics.density * GLOW_SPREAD_DP * 2
+    val pad = (spread * 1.5f).toInt()
+    val out = Bitmap.createBitmap(plane.width + 2 * pad, plane.height + 2 * pad, Bitmap.Config.ARGB_8888)
+    // extractAlpha with a blur gives a bigger mask and its offset back to the plane.
+    val offset = IntArray(2)
+    val mask = plane.extractAlpha(Paint().apply { maskFilter = BlurMaskFilter(spread, BlurMaskFilter.Blur.NORMAL) }, offset)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = android.graphics.Color.parseColor(color) }
+    // A few times over, so it's strong near the plane and still fades out softly.
+    repeat(GLOW_LAYERS) { Canvas(out).drawBitmap(mask, (pad + offset[0]).toFloat(), (pad + offset[1]).toFloat(), paint) }
+    mask.recycle()
+    plane.recycle()
+    style.addImage(SELECTION_GLOW, out)
+}
+
 /** The thin border on every plane. */
 private const val BORDER_DP = 0.6f
 

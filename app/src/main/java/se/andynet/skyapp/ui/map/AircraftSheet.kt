@@ -54,7 +54,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -199,12 +198,6 @@ private fun SheetHeader(a: Aircraft, route: Route?, photo: Photo?, thumbAlpha: F
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(
-                "HEX ${a.hex.uppercase()}",
-                style = MaterialTheme.typography.labelSmall,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
                 a.callsign ?: a.registration ?: a.hex.uppercase(),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
@@ -250,6 +243,7 @@ private fun SheetBody(a: Aircraft, route: Route?, photo: Photo?, onShowHistory: 
             "Registration" to a.registration,
             "Type" to a.typeCode,
             "Squawk" to a.squawk,
+            "ICAO hex" to a.hex.uppercase(),
             "Category" to Fmt.category(a.category),
             "Flags" to Fmt.dbFlags(a.dbFlags),
             "Emergency" to s("emergency")?.takeIf { it != "none" },
