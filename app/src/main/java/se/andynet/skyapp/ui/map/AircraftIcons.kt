@@ -106,7 +106,9 @@ object AircraftIcons {
             "SR20", "SR22", "SR2T", "DA20", "DA40", "DA42", "DA50", "DA62", "DV20",
             "BE33", "BE35", "BE36", "BE55", "BE58", "BE76", "M20P", "M20T", "AA5", "TOBA", "TB20",
             "RALL", "J3", "CUB", "AT3", "EV97", "SIRA", "WT9", "TECN", "P208", "G115", "S22T",
-            "RV4", "RV6", "RV7", "RV8", "RV9", "RV10", "RV12", "RV14", "C42", "SVNH", "PIVI"),
+            "RV4", "RV6", "RV7", "RV8", "RV9", "RV10", "RV12", "RV14", "C42", "SVNH", "PIVI",
+            // Single-engine turboprop trainers (small, one propeller: drawn like light aircraft)
+            "G12T", "PC7", "PC9", "PC21", "TEX2", "T6", "TUCA", "T27"),
         // Helicopters
         codes(IconClass.HELICOPTER,
             "EC20", "EC25", "EC30", "EC35", "EC45", "EC55", "EC75", "H160", "H175",
