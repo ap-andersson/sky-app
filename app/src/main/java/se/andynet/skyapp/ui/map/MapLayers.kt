@@ -53,6 +53,7 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import se.andynet.skyapp.data.AppSettings
+import se.andynet.skyapp.data.OLD_ICON_SCALE_FACTOR
 import se.andynet.skyapp.data.adsb.TrailPoint
 
 /** OpenFreeMap styles (PLAN.md D2). No API key needed. */
@@ -219,7 +220,8 @@ fun applySettings(style: Style, settings: AppSettings) {
 const val DIM_COLOR = "#8A909C"
 const val DIM_OPACITY = 0.45f
 
-private const val BASE_ICON_SIZE = 0.5f // bitmap is 2x for sharpness
+// The bitmap is 2x for sharpness (0.5); 100 % is what used to be 120 %.
+private const val BASE_ICON_SIZE = 0.5f * OLD_ICON_SCALE_FACTOR
 private const val BORDER_SUFFIX = "-border"
 private const val OUTLINE_SUFFIX = "-outline"
 
@@ -229,8 +231,8 @@ fun iconId(cls: IconClass) = "ac-" + cls.id
 /** Icon size: the user's scale times the class scale (feature property "size"). */
 private fun iconSizeExpr(userScale: Float) = product(literal(userScale * BASE_ICON_SIZE), get("size"))
 
-/** Label offset in ems: clear of the icon's right edge (the icon is ~24 dp at 100 %). */
-private fun labelOffset(iconScale: Float) = arrayOf(1.6f * iconScale + 0.3f, 0f)
+/** Label offset in ems: clear of the icon's right edge (the icon is ~29 dp at 100 %). */
+private fun labelOffset(iconScale: Float) = arrayOf(1.6f * OLD_ICON_SCALE_FACTOR * iconScale + 0.3f, 0f)
 
 private fun planeBitmap(context: Context, @DrawableRes res: Int): Bitmap {
     val d = ContextCompat.getDrawable(context, res)!!

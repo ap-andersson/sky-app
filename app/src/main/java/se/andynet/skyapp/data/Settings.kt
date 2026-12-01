@@ -33,6 +33,9 @@ enum class LabelPreset(val title: String, val fields: Set<LabelField>) {
 }
 
 /** Base URLs default to the public hosts (PLAN.md D3). */
+/** The old icon size that is the new 100 % (2026-12-01). */
+const val OLD_ICON_SCALE_FACTOR = 1.2f
+
 object Defaults {
     const val ADSB_URL = "https://adsb.andynet.se"
     const val AIRBAND_URL = "https://airband.andynet.se"
@@ -90,7 +93,10 @@ class SettingsRepository(private val context: Context) {
         val ADSB_URL = stringPreferencesKey("adsb_url")
         val AIRBAND_URL = stringPreferencesKey("airband_url")
         val HISTORY_URL = stringPreferencesKey("history_url")
-        val ICON_SCALE = floatPreferencesKey("icon_scale")
+        /** Icon size where 100 % is the old 120 % (2026-12-01). */
+        val ICON_SCALE = floatPreferencesKey("icon_size")
+        /** The size before that; read once, divided by [OLD_ICON_SCALE_FACTOR]. */
+        val OLD_ICON_SCALE = floatPreferencesKey("icon_scale")
         val TRAIL_SECONDS = intPreferencesKey("trail_seconds")
         val LABEL_FIELDS = stringPreferencesKey("label_fields")
         val SHOW_GROUND_OBJECTS = booleanPreferencesKey("show_ground_objects")
@@ -118,7 +124,7 @@ class SettingsRepository(private val context: Context) {
         adsbUrl = this[Keys.ADSB_URL] ?: Defaults.ADSB_URL,
         airbandUrl = this[Keys.AIRBAND_URL] ?: Defaults.AIRBAND_URL,
         historyUrl = this[Keys.HISTORY_URL] ?: Defaults.HISTORY_URL,
-        iconScale = this[Keys.ICON_SCALE] ?: Defaults.ICON_SCALE,
+        iconScale = this[Keys.ICON_SCALE] ?: this[Keys.OLD_ICON_SCALE]?.let { it / OLD_ICON_SCALE_FACTOR } ?: Defaults.ICON_SCALE,
         trailSeconds = (this[Keys.TRAIL_SECONDS] ?: Defaults.TRAIL_SECONDS).let { v ->
             // Fixed steps (PLAN.md D18); older saved values are snapped onto them.
             val step = Defaults.TRAIL_STEP_SECONDS
