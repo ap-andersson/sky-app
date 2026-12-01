@@ -48,9 +48,6 @@ func Format(ev engine.Event, defaultTopic, linkBase string) Message {
 	if a.GS != nil {
 		info = append(info, fmt.Sprintf("%.0f kt", *a.GS))
 	}
-	if a.Squawk != "" {
-		info = append(info, "sq "+a.Squawk)
-	}
 	if a.Emergency != "" && a.Emergency != "none" {
 		info = append(info, "EMERGENCY "+strings.ToUpper(a.Emergency))
 	}

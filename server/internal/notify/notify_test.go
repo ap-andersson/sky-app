@@ -53,7 +53,7 @@ func TestFormat(t *testing.T) {
 		Lat: fp(58.5), Lon: fp(15.6), Source: "mlat"}
 	ctx := &rules.Ctx{A: &a, Home: &rules.LatLon{Lat: 58.4, Lon: 15.6}}
 	m := Format(engine.Event{Rule: r, Aircraft: a, Ctx: ctx}, "sky-alert", "https://adsb.example/")
-	want := "LOCKHEED C-130 Hercules (C130)\n84-0001\n3500 ft · 250 kt · sq 7700 · EMERGENCY GENERAL · mlat"
+	want := "LOCKHEED C-130 Hercules (C130)\n84-0001\n3500 ft · 250 kt · EMERGENCY GENERAL · mlat"
 	if m.Title != "SVF881 (Military)" || m.Message != want || m.Priority != 4 || m.Topic != "sky-alert" ||
 		m.Click != "https://adsb.example/?icao=4ab123" {
 		t.Errorf("got %+v\nmessage:\n%s", m, m.Message)
