@@ -57,6 +57,8 @@ class FieldDef internal constructor(
     val title: String,
     val hint: String,
     internal val str: ((Ctx) -> String)? = null,
+    /** Another form of the same text (IATA for ICAO codes); either may match. */
+    internal val alt: ((Ctx) -> String)? = null,
     internal val num: ((Ctx) -> Double?)? = null,
     internal val bool: ((Ctx) -> Boolean)? = null,
 ) {
@@ -76,8 +78,8 @@ object Rules {
     val NUMBER_CMPS = listOf("lt", "lte", "gt", "gte", "eq", "between", "exists")
     val BOOL_CMPS = listOf("is")
 
-    private fun text(name: String, title: String, hint: String, get: (Ctx) -> String?) =
-        FieldDef(name, FieldKind.STRING, title, hint, str = { c -> get(c).orEmpty() })
+    private fun text(name: String, title: String, hint: String, alt: ((Ctx) -> String?)? = null, get: (Ctx) -> String?) =
+        FieldDef(name, FieldKind.STRING, title, hint, str = { c -> get(c).orEmpty() }, alt = alt?.let { a -> { c -> a(c).orEmpty() } })
 
     private fun number(name: String, title: String, hint: String, get: (Ctx) -> Double?) =
         FieldDef(name, FieldKind.NUMBER, title, hint, num = get)
@@ -108,11 +110,13 @@ object Rules {
         flag("ladd", "LADD", "On the FAA LADD list", dbFlag(8)),
         flag("emergency_active", "Emergency", "Emergency status set (not none)") { it.a.isEmergency },
         text("emergency", "Emergency status", "none, general, lifeguard, minfuel, nordo, unlawful, downed") { it.a.raw.str("emergency") },
-        text("origin", "Origin", "Route origin airport, ICAO code") { origin(it.route)?.icao },
-        text("destination", "Destination", "Route destination airport, ICAO code") { destination(it.route)?.icao },
+        text("origin", "Origin", "Airport code, e.g. LPI or ESSL", alt = { origin(it.route)?.iata }) { origin(it.route)?.icao },
+        text("destination", "Destination", "Airport code, e.g. LPI or ESSL", alt = { destination(it.route)?.iata }) { destination(it.route)?.icao },
         text("origin_country", "Origin country", "ISO code like SE") { origin(it.route)?.country },
         text("destination_country", "Destination country", "ISO code like SE") { destination(it.route)?.country },
-        text("route", "Route", "ICAO codes, e.g. ESGG-EFHK") { c -> c.route?.airports?.joinToString("-") { it.icao.orEmpty() } },
+        text("route", "Route", "Airport codes, e.g. GOT-HEL or ESGG-EFHK", alt = { c -> c.route?.airports?.joinToString("-") { it.iata ?: it.icao.orEmpty() } }) { c ->
+            c.route?.airports?.joinToString("-") { it.icao.orEmpty() }
+        },
         flag("route_plausible", "Route plausible", "A route is known and fits the position") { it.route?.plausible == true },
         text("category", "Category", "Emitter category, A1–A7, B1–B7 …") { it.a.category },
         text("source", "Source", "adsb_icao, mlat, tisb_* …") { it.a.raw.str("type") },
@@ -187,7 +191,7 @@ object Rules {
         if (n.cmp == "exists") {
             val want = if (n.value.isSet()) n.value.asBool() ?: throw RuleException("exists takes true or false") else true
             return when (f.kind) {
-                FieldKind.STRING -> { c -> f.str!!(c).isNotEmpty() == want }
+                FieldKind.STRING -> { c -> (f.str!!(c).isNotEmpty() || f.alt?.invoke(c)?.isNotEmpty() == true) == want }
                 FieldKind.NUMBER -> { c -> (f.num!!(c) != null) == want }
                 FieldKind.BOOL -> throw RuleException("field \"${n.field}\" does not support exists")
             }
@@ -213,43 +217,52 @@ object Rules {
         if (!n.value.isSet()) throw RuleException("${n.cmp} needs a value")
         val clean = stringList(n.value).map { it.trim() }.filter { it.isNotEmpty() }
         if (clean.isEmpty()) throw RuleException("${n.cmp} needs a non-empty value")
+        val test = stringTest(n, clean)
         val get = f.str!!
-        return when (n.cmp) {
-            "eq", "in" -> {
-                val set = clean.mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
-                return { c -> val s = get(c); s.isNotEmpty() && s.lowercase(Locale.ROOT) in set }
-            }
-            "contains" -> {
-                val vs = clean.map { it.lowercase(Locale.ROOT) }
-                return { c -> val s = get(c).lowercase(Locale.ROOT); s.isNotEmpty() && vs.any { it in s } }
-            }
-            "glob", "regex" -> {
-                val parts = clean.map { v ->
-                    if (n.cmp == "glob") "^" + globToRegex(v) + "$"
-                    else {
-                        try { Regex(v) } catch (e: Exception) { throw RuleException("bad regex \"$v\": ${e.message}") }
-                        "(?:$v)"
-                    }
-                }
-                val re = try {
-                    Regex(parts.joinToString("|"), RegexOption.IGNORE_CASE)
-                } catch (e: Exception) {
-                    throw RuleException("bad pattern: ${e.message}")
-                }
-                return { c -> val s = get(c); s.isNotEmpty() && re.containsMatchIn(s) }
-            }
-            "between" -> {
-                if (clean.size != 2) throw RuleException("between needs [low, high]")
-                val lo = clean[0].lowercase(Locale.ROOT)
-                val hi = clean[1].lowercase(Locale.ROOT)
-                // Compared as strings of equal length (squawks 7000..7077, hex ranges).
-                return { c ->
-                    val s = get(c).lowercase(Locale.ROOT)
-                    s.isNotEmpty() && s.length == lo.length && s.length == hi.length && s >= lo && s <= hi
-                }
-            }
-            else -> throw RuleException("unknown comparison \"${n.cmp}\" for text field \"${n.field}\"")
+        val alt = f.alt ?: return { c -> test(get(c)) }
+        return { c -> test(get(c)) || test(alt(c)) }
+    }
+
+    /** The comparison itself, on one value ("" never matches). */
+    private fun stringTest(n: Node, clean: List<String>): (String) -> Boolean = when (n.cmp) {
+        "eq", "in" -> {
+            val set = clean.mapTo(HashSet()) { it.lowercase(Locale.ROOT) }
+            val t: (String) -> Boolean = { s -> s.isNotEmpty() && s.lowercase(Locale.ROOT) in set }
+            t
         }
+        "contains" -> {
+            val vs = clean.map { it.lowercase(Locale.ROOT) }
+            val t: (String) -> Boolean = { s -> val l = s.lowercase(Locale.ROOT); l.isNotEmpty() && vs.any { it in l } }
+            t
+        }
+        "glob", "regex" -> {
+            val parts = clean.map { v ->
+                if (n.cmp == "glob") "^" + globToRegex(v) + "$"
+                else {
+                    try { Regex(v) } catch (e: Exception) { throw RuleException("bad regex \"$v\": ${e.message}") }
+                    "(?:$v)"
+                }
+            }
+            val re = try {
+                Regex(parts.joinToString("|"), RegexOption.IGNORE_CASE)
+            } catch (e: Exception) {
+                throw RuleException("bad pattern: ${e.message}")
+            }
+            val t: (String) -> Boolean = { s -> s.isNotEmpty() && re.containsMatchIn(s) }
+            t
+        }
+        "between" -> {
+            if (clean.size != 2) throw RuleException("between needs [low, high]")
+            val lo = clean[0].lowercase(Locale.ROOT)
+            val hi = clean[1].lowercase(Locale.ROOT)
+            // Compared as strings of equal length (squawks 7000..7077, hex ranges).
+            val t: (String) -> Boolean = { s ->
+                val l = s.lowercase(Locale.ROOT)
+                l.isNotEmpty() && l.length == lo.length && l.length == hi.length && l >= lo && l <= hi
+            }
+            t
+        }
+        else -> throw RuleException("unknown comparison \"${n.cmp}\" for text field \"${n.field}\"")
     }
 
     /** * and ? wildcards; everything else literal. */
