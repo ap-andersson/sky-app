@@ -90,7 +90,7 @@ private const val LONG_PRESS_MS = 550L
 private const val ACCENT = "#4F8FF7"
 
 /**
- * Draws a rule's area on a map (PLAN.md D43), like sky-alert's web editor: a circle with a
+ * Draws a rule's area on a map, like sky-alert's web editor: a circle with a
  * draggable centre and edge (plus a radius slider), or a polygon that starts as a hexagon
  * on the circle. Drag a corner to move it, tap the map to add one into the nearest edge,
  * hold a corner to remove it. Live aircraft are shown as dots, the ones inside highlighted.

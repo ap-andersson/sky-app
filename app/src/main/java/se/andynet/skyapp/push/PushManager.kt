@@ -15,7 +15,7 @@ import se.andynet.skyapp.data.SettingsRepository
 import se.andynet.skyapp.data.alerts.AlertsApi
 
 /**
- * This device's push registration (PLAN.md D35): UnifiedPush through the ntfy app gives an
+ * This device's push registration: UnifiedPush through the ntfy app gives an
  * endpoint and Web Push keys, which are registered with sky-alert under the sync key.
  */
 class PushManager(

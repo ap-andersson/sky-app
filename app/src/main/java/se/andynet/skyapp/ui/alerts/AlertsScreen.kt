@@ -65,7 +65,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Alerts (PLAN.md D34/D35): rules sky-alert watches on the home server under this device's
+ * Alerts: rules sky-alert watches on the home server under this device's
  * sync key, whether this device gets the notifications, and what fired recently.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -160,8 +160,8 @@ private fun DeviceCard(vm: AlertsViewModel, push: PushState, state: AlertsUiStat
             )
             if (!hasDistributor) {
                 Text(
-                    "Alerts are delivered through UnifiedPush. Install the ntfy app and set its default server to " +
-                        "https://ntfy.andynet.se, then turn notifications on here.",
+                    "Alerts are delivered through UnifiedPush. Install the ntfy app (its default server, " +
+                        "ntfy.sh or your own, carries them), then turn notifications on here.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

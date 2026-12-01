@@ -32,7 +32,7 @@ enum class LabelPreset(val title: String, val fields: Set<LabelField>) {
     DETAILED("Detailed", setOf(LabelField.CALLSIGN, LabelField.ROUTE, LabelField.TYPE, LabelField.ALTITUDE, LabelField.SPEED)),
 }
 
-/** Base URLs default to the public hosts (PLAN.md D3). */
+/** Base URLs default to the public hosts. */
 /** The old icon size that is the new 100 % (2026-12-01). */
 const val OLD_ICON_SCALE_FACTOR = 1.2f
 
@@ -40,13 +40,13 @@ object Defaults {
     const val ADSB_URL = "https://adsb.andynet.se"
     const val AIRBAND_URL = "https://airband.andynet.se"
     const val HISTORY_URL = "https://skyhistory.eu"
-    /** sky-alert's public sync-key API (PLAN.md D34). */
+    /** sky-alert's public sync-key API. */
     const val ALERTS_URL = "https://alerts.andynet.se"
     const val ICON_SCALE = 1.0f
     const val TRAIL_SECONDS = 90
     const val MAX_TRAIL_SECONDS = 300
     const val TRAIL_STEP_SECONDS = 30
-    /** Heading line lengths to choose from, in minutes (0 = off). PLAN.md D29. */
+    /** Heading line lengths to choose from, in minutes (0 = off). */
     val HEADING_LINE_MINUTES = listOf(0, 1, 2, 5, 10, 15, 20, 30)
     val LABEL_FIELDS = LabelPreset.STANDARD.fields
 }
@@ -64,17 +64,17 @@ data class AppSettings(
     val showGroundObjects: Boolean = false,
     /** Dashed line ahead of the selected plane: where it gets in this many minutes. 0 = off. */
     val headingLineMinutes: Int = 0,
-    /** Aircraft outside the map filter: dimmed (grey, no label) instead of hidden. PLAN.md D40. */
+    /** Aircraft outside the map filter: dimmed (grey, no label) instead of hidden. */
     val dimFiltered: Boolean = false,
     val alertsUrl: String = Defaults.ALERTS_URL,
-    /** openAIP aviation layer over the map (PLAN.md D47). */
+    /** openAIP aviation layer over the map. */
     val aip: AipSettings = AipSettings(),
-    /** The base map (PLAN.md D48): AUTO follows the app theme. */
+    /** The base map: AUTO follows the app theme. */
     val mapStyle: MapStyle = MapStyle.AUTO,
 )
 
 /**
- * Base map styles (PLAN.md D48), all OpenFreeMap vector styles (free, no key). AUTO picks
+ * Base map styles, all OpenFreeMap vector styles (free, no key). AUTO picks
  * Dark or Light by the app theme; any other one is used whatever the theme.
  */
 enum class MapStyle(val title: String, val url: String?, val dark: Boolean, val background: Int) {
@@ -90,7 +90,7 @@ enum class MapStyle(val title: String, val url: String?, val dark: Boolean, val 
 }
 
 /**
- * This device's push registration (PLAN.md D35): the UnifiedPush endpoint and Web Push keys
+ * This device's push registration: the UnifiedPush endpoint and Web Push keys
  * from the connector, and the device id sky-alert gave it. [wanted] is whether the user
  * turned notifications on here.
  */
@@ -150,7 +150,7 @@ class SettingsRepository(private val context: Context) {
         historyUrl = this[Keys.HISTORY_URL] ?: Defaults.HISTORY_URL,
         iconScale = this[Keys.ICON_SCALE] ?: this[Keys.OLD_ICON_SCALE]?.let { it / OLD_ICON_SCALE_FACTOR } ?: Defaults.ICON_SCALE,
         trailSeconds = (this[Keys.TRAIL_SECONDS] ?: Defaults.TRAIL_SECONDS).let { v ->
-            // Fixed steps (PLAN.md D18); older saved values are snapped onto them.
+            // Fixed steps; older saved values are snapped onto them.
             val step = Defaults.TRAIL_STEP_SECONDS
             ((v + step / 2) / step * step).coerceIn(0, Defaults.MAX_TRAIL_SECONDS)
         },
@@ -192,7 +192,7 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setShowGroundObjects(show: Boolean) = context.dataStore.edit { it[Keys.SHOW_GROUND_OBJECTS] = show }
 
-    /** History searches, newest first (PLAN.md D25). */
+    /** History searches, newest first. */
     val recentSearches: Flow<List<RecentSearch>> = context.dataStore.data.map { p ->
         p[Keys.RECENT_SEARCHES]?.let { RecentSearch.decodeList(it) }.orEmpty()
     }
@@ -203,7 +203,7 @@ class SettingsRepository(private val context: Context) {
         p[Keys.RECENT_SEARCHES] = RecentSearch.encodeList(next)
     }
 
-    /** Types the icon table didn't know, most seen first (PLAN.md D33). */
+    /** Types the icon table didn't know, most seen first. */
     val unknownTypes: Flow<List<UnknownType>> = context.dataStore.data.map { p ->
         p[Keys.UNKNOWN_TYPES]?.let { UnknownType.decode(it) }.orEmpty()
     }
@@ -230,14 +230,14 @@ class SettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.AIP_CATEGORIES] = c.joinToString(",") { cat -> cat.id } }
     suspend fun setAipOpacity(o: Float) = context.dataStore.edit { it[Keys.AIP_OPACITY] = o }
 
-    /** The map filter, kept across restarts (PLAN.md D37). */
+    /** The map filter, kept across restarts. */
     val mapFilter: Flow<MapFilter> = context.dataStore.data.map { p ->
         p[Keys.MAP_FILTER]?.let { runCatching { Http.json.decodeFromString(MapFilter.serializer(), it) }.getOrNull() } ?: MapFilter()
     }
 
     suspend fun setMapFilter(f: MapFilter) = context.dataStore.edit { it[Keys.MAP_FILTER] = Http.json.encodeToString(MapFilter.serializer(), f) }
 
-    /** Named filters from the rule editor, in the user's order (PLAN.md D41). */
+    /** Named filters from the rule editor, in the user's order. */
     val savedFilters: Flow<List<SavedFilter>> = context.dataStore.data.map { p ->
         p[Keys.SAVED_FILTERS]?.let { SavedFilter.decodeList(it) }.orEmpty()
     }
@@ -255,7 +255,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     /**
-     * The sync key (PLAN.md D34), made on first use: 128 random bits as base64url. It works
+     * The sync key, made on first use: 128 random bits as base64url. It works
      * like a password for this device's alerts; the same key on another device shares them.
      */
     val syncKey: Flow<String?> = context.dataStore.data.map { it[Keys.SYNC_KEY] }

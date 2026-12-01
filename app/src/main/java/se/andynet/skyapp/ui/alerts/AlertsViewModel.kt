@@ -39,7 +39,7 @@ data class AlertEditing(val rule: AlertRule, val saving: Boolean = false, val er
     val isNew get() = rule.id.isEmpty()
 }
 
-/** Alerts kept by sky-alert under this device's sync key (PLAN.md D34/D35). */
+/** Alerts kept by sky-alert under this device's sync key. */
 class AlertsViewModel(private val app: SkyApp) : ViewModel() {
     private val api = AlertsApi { app.current.value.alertsUrl }
 

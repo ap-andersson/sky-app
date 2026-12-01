@@ -120,14 +120,14 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             lineCap(Property.LINE_CAP_ROUND), lineJoin(Property.LINE_JOIN_ROUND),
         )
     )
-    // Gaps in a trail (no data for a while): round dots in the trail's colour (D30).
+    // Gaps in a trail (no data for a while): round dots in the trail's colour.
     style.addLayer(
         LineLayer(MapIds.LYR_TRAIL_GAPS, MapIds.SRC_TRAIL_GAPS).withProperties(
             lineColor(toColor(get("color"))), lineWidth(2.5f), lineOpacity(0.85f),
             lineDasharray(arrayOf(0.1f, 2.5f)), lineCap(Property.LINE_CAP_ROUND),
         )
     )
-    // Heading line (D29): dashed, in the plane's altitude colour, with a tick every 10 minutes.
+    // Heading line: dashed, in the plane's altitude colour, with a tick every 10 minutes.
     style.addLayer(
         LineLayer(MapIds.LYR_HEADING, MapIds.SRC_HEADING).withProperties(
             lineColor(toColor(get("color"))), lineWidth(2f), lineOpacity(0.9f),
@@ -142,7 +142,7 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             circleStrokeWidth(1f),
         )
     )
-    // Glow under the selected aircraft, in its own colour (PLAN.md D44). Its image is drawn
+    // Glow under the selected aircraft, in its own colour. Its image is drawn
     // for the one selected plane by [setSelectionGlow], so it can be a real soft blur.
     style.addLayer(
         SymbolLayer(MapIds.LYR_SELECTED_OUTLINE, MapIds.SRC_AIRCRAFT).withProperties(
@@ -216,7 +216,7 @@ fun applySettings(style: Style, settings: AppSettings) {
     style.getLayer(MapIds.LYR_LABELS)?.setProperties(textOffset(labelOffset(settings.iconScale)))
 }
 
-/** Aircraft outside the filter when dimming (D40): grey, faint, no label, no trail. */
+/** Aircraft outside the filter when dimming: grey, faint, no label, no trail. */
 const val DIM_COLOR = "#8A909C"
 const val DIM_OPACITY = 0.45f
 
@@ -346,7 +346,7 @@ fun featureCollection(list: List<Feature>): FeatureCollection = FeatureCollectio
 
 /**
  * Where a plane gets along its current track at its current ground speed, as a great-circle
- * line sampled every minute, plus ticks along it (PLAN.md D29).
+ * line sampled every minute, plus ticks along it.
  */
 fun headingFeatures(
     lat: Double, lon: Double, trackDeg: Double, gsKt: Double, minutes: Int, color: String,

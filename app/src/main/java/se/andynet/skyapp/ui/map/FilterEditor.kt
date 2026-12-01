@@ -64,7 +64,7 @@ import se.andynet.skyapp.data.rules.RuleText
 import se.andynet.skyapp.data.rules.Rules
 import se.andynet.skyapp.ui.AppIcons
 
-/** The rule editor for a saved filter (PLAN.md D41). "Make alert" turns it into an alert rule. */
+/** The rule editor for a saved filter. "Make alert" turns it into an alert rule. */
 @Composable
 fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel, onMakeAlert: (String, Node, Region?) -> Unit) {
     RuleEditor(
@@ -89,7 +89,7 @@ fun FilterEditor(initial: SavedFilter, isNew: Boolean, mapVm: MapViewModel, onMa
 
 /**
  * Edits a rule in sky-alert's format: the root group plus one level of subgroups, with every
- * sky-alert field (PLAN.md D36/D41). Shows live how many aircraft on the map match. Used for
+ * sky-alert field. Shows live how many aircraft on the map match. Used for
  * saved filters and for alerts; [extra] adds fields under the name (e.g. notification settings).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -185,7 +185,7 @@ fun RuleEditor(
             )
             extra()
 
-            // The area (PLAN.md D43): anywhere, or a circle/polygon drawn on a map.
+            // The area: anywhere, or a circle/polygon drawn on a map.
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Area", style = MaterialTheme.typography.titleSmall)

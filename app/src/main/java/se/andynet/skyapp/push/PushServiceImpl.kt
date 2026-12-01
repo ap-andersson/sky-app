@@ -9,7 +9,7 @@ import org.unifiedpush.android.connector.data.PushMessage
 import se.andynet.skyapp.SkyApp
 import se.andynet.skyapp.data.Http
 
-/** Receives UnifiedPush events from the distributor (the ntfy app), PLAN.md D35. */
+/** Receives UnifiedPush events from the distributor (the ntfy app) */
 class PushServiceImpl : PushService() {
     private val app get() = application as SkyApp
 

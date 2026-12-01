@@ -79,12 +79,12 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     private val _state = MutableStateFlow(MapUiState())
     val state: StateFlow<MapUiState> = _state.asStateFlow()
 
-    /** The map filter (PLAN.md D37). Changed here at once, saved in the background. */
+    /** The map filter. Changed here at once, saved in the background. */
     private val _filter = MutableStateFlow(MapFilter())
     val filter: StateFlow<MapFilter> = _filter.asStateFlow()
     private var filterSave: Job? = null
 
-    /** Named filters from the rule editor (D41). */
+    /** Named filters from the rule editor. */
     val savedFilters: StateFlow<List<SavedFilter>> =
         settingsRepo.savedFilters.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -152,7 +152,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
                 val (now, list) = api.aircraft()
                 applyPoll(now, list)
                 failures = 0
-                // Routes for everything on the map, batched (PLAN.md D21). Runs alongside polling.
+                // Routes for everything on the map, batched. Runs alongside polling.
                 for (a in _state.value.aircraft) routeService.request(a.callsign, a.lat, a.lon)
                 viewModelScope.launch { routeService.pump() }
                 delay(receiver.refreshMs)
@@ -233,7 +233,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
         }
     }
 
-    /** Notes types the icon table doesn't know (PLAN.md D33); saved at most every 30 s. */
+    /** Notes types the icon table doesn't know; saved at most every 30 s. */
     private fun collectUnknownTypes(visible: List<Aircraft>) {
         for (a in visible) {
             if (!iconChecked.add(a.hex)) continue
@@ -255,7 +255,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
         if (keepSeconds > 0) trails.mapValues { (_, q) -> q.toList() } else emptyMap()
 
     /**
-     * Fills trails between [fromT] and [toT] from tar1090's history chunks (PLAN.md D18),
+     * Fills trails between [fromT] and [toT] from tar1090's history chunks,
      * only for aircraft on the map right now. Runs in the background; failures just leave
      * the trails as they were.
      */
@@ -371,7 +371,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
 
     fun clearHistory() = _state.update { it.copy(historyTrack = null) }
 
-    /** The map layers sheet (PLAN.md D47). */
+    /** The map layers sheet. */
     private val _layersOpen = MutableStateFlow(false)
     val layersOpen: StateFlow<Boolean> = _layersOpen.asStateFlow()
     fun setLayersOpen(open: Boolean) { _layersOpen.value = open }
@@ -381,7 +381,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     fun setAipCategories(c: Set<se.andynet.skyapp.data.AipCategory>) = viewModelScope.launch { settingsRepo.setAipCategories(c) }
     fun setAipOpacity(o: Float) = viewModelScope.launch { settingsRepo.setAipOpacity(o) }
 
-    /** The map keeps the selected aircraft in the middle (PLAN.md D45). Off when the selection changes. */
+    /** The map keeps the selected aircraft in the middle. Off when the selection changes. */
     private val _following = MutableStateFlow(false)
     val following: StateFlow<Boolean> = _following.asStateFlow()
 

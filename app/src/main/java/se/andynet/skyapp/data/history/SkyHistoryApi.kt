@@ -60,7 +60,7 @@ data class AdvancedQuery(
 }
 
 /**
- * Client for sky-history's API (PLAN.md D12: the same unauthenticated `/api/...` endpoints the web UI
+ * Client for sky-history's API (the same unauthenticated `/api/...` endpoints the web UI
  * uses). Field names checked against skyhistory.eu on 2026-11-29.
  */
 class SkyHistoryApi(private val baseUrl: () -> String) {

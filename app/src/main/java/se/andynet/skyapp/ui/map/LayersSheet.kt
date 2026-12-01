@@ -41,7 +41,7 @@ import kotlin.math.roundToInt
 /** Whether the openAIP key could be read from tar1090. */
 enum class AipKeyState { LOADING, AVAILABLE, MISSING }
 
-/** Map layers: the base map style (D48), and openAIP on/off, its groups and how strongly it's drawn (D47). */
+/** Map layers: the base map style, and openAIP on/off, its groups and how strongly it's drawn. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun LayersSheet(

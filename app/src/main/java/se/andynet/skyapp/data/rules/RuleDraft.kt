@@ -10,7 +10,7 @@ import java.util.concurrent.atomic.AtomicLong
 /**
  * What the rule editor edits: a [Node] tree with values kept as typed text, so half-typed
  * numbers aren't lost. The editor allows the root group plus one level of subgroups holding
- * only conditions (PLAN.md D41); [fromNode] gives null for anything deeper.
+ * only conditions; [fromNode] gives null for anything deeper.
  */
 sealed interface Draft { val id: Long }
 

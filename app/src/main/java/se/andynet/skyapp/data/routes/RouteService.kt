@@ -31,7 +31,7 @@ data class Route(val callsign: String, val airports: List<Airport>, val plausibl
 
 /**
  * Flight routes by callsign from the community route API, batched and cached the way
- * tar1090 does it (PLAN.md D21):
+ * tar1090 does it:
  *
  * - plain **HTTP** to adsb.im (HTTPS costs the volunteer-run server a lot of CPU),
  * - one POST for up to 100 callsigns; small batches wait up to 3.5 s to collect more,

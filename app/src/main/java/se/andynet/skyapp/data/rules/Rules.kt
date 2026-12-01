@@ -15,7 +15,7 @@ import java.util.Locale
 
 /**
  * A port of sky-alert's rule matcher (sky-alert `internal/rules`), so filters and alerts share
- * one format (PLAN.md D36). Both run the same cases (`match_cases.json`, copied from sky-alert
+ * one format. Both run the same cases (`match_cases.json`, copied from sky-alert
  * by `tools/sync-rule-cases.sh`). Keep the two in step: change sky-alert first, then here.
  *
  * A node is a group ([op] "all"/"any", holding [items]) or a condition ([field], [cmp], [value]).

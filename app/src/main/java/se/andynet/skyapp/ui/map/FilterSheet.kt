@@ -52,7 +52,7 @@ import kotlin.math.roundToInt
 private const val MAX_HITS = 8
 
 /**
- * The map filter (PLAN.md D37/D40): a search that also lists matching aircraft to jump to,
+ * The map filter: a search that also lists matching aircraft to jump to,
  * chips for kinds and flags, and an altitude band. Changes apply to the map at once.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)

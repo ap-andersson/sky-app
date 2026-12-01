@@ -19,7 +19,7 @@ data class Frequency(val freq: String, val label: String, val txLastHour: Int)
 /** One transmission (squelch open to close) on one frequency. */
 data class Transmission(val start: Instant, val end: Instant, val freq: String, val label: String, val durationS: Double)
 
-/** What the Radio tab shows: from `/api/live`, polled (no SSE, PLAN.md D24). */
+/** What the Radio tab shows: from `/api/live`, polled (no SSE). */
 data class LiveSnapshot(
     val time: Instant,
     val title: String?,

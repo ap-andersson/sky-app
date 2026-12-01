@@ -3,7 +3,7 @@ package se.andynet.skyapp.ui
 import com.composables.icons.lucide.R as Lucide
 
 /**
- * Icons used in the app, from Lucide (PLAN.md D17). Lucide ships them as vector
+ * Icons used in the app, from Lucide. Lucide ships them as vector
  * drawables, so use them with `painterResource(AppIcons.Map)`.
  */
 object AppIcons {

@@ -16,7 +16,7 @@ fun isDark(mode: ThemeMode): Boolean = when (mode) {
 }
 
 /*
- * Colours from sky-history's frontend (sky-history/frontend/src/style.css, :root), so the apps look like one family (PLAN.md D26). Fixed palettes: no
+ * Colours from sky-history's frontend (sky-history/frontend/src/style.css, :root), so the apps look like one family. Fixed palettes: no
  * Material You, so the app looks the same whatever the wallpaper is.
  *
  * Mapping: --bg → background/surface, --surface → rows/cards (surfaceContainer*),

@@ -38,7 +38,7 @@ import se.andynet.skyapp.data.AipSettings
 import se.andynet.skyapp.data.OpenAipKey
 
 /**
- * openAIP's vector tiles drawn over the base map, under trails and aircraft (PLAN.md D47).
+ * openAIP's vector tiles drawn over the base map, under trails and aircraft.
  * One fill + line layer per airspace group, one dot + label layer per point type, so each
  * group can be shown or hidden on its own.
  */

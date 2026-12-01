@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * An area a rule is limited to (sky-alert's `rules.Region`, PLAN.md D43): one circle or one
+ * An area a rule is limited to (sky-alert's `rules.Region`): one circle or one
  * polygon. Points are [lat, lon] in degrees. A rule with an area never matches an aircraft
  * without a position.
  */

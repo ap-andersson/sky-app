@@ -20,7 +20,7 @@ data class AlertNotify(
 @Serializable
 data class AlertStats(val count: Int = 0, val last: String? = null)
 
-/** An alert rule of this sync key, as sky-alert stores it (PLAN.md D34/D36). */
+/** An alert rule of this sync key, as sky-alert stores it. */
 @Serializable
 data class AlertRule(
     val id: String = "",
@@ -28,7 +28,7 @@ data class AlertRule(
     val enabled: Boolean = true,
     val match: Node = Node.all(),
     val notify: AlertNotify = AlertNotify(),
-    /** The area the rule is limited to (PLAN.md D43), or null for anywhere. */
+    /** The area the rule is limited to, or null for anywhere. */
     val region: Region? = null,
     val stats: AlertStats? = null,
 )

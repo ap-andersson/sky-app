@@ -5,7 +5,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 
 /**
- * openAIP's aviation map (PLAN.md D47): airspaces and points from its vector tiles, drawn
+ * openAIP's aviation map: airspaces and points from its vector tiles, drawn
  * over the map. Groups and colours follow the user's tar1090 fork.
  */
 enum class AipCategory(

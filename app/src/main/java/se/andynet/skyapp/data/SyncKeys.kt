@@ -3,7 +3,7 @@ package se.andynet.skyapp.data
 import java.security.SecureRandom
 import java.util.Base64
 
-/** Sync keys (PLAN.md D34): what sky-alert accepts, and how the app makes them. */
+/** Sync keys: what sky-alert accepts, and how the app makes them. */
 object SyncKeys {
     private val VALID = Regex("^[A-Za-z0-9_-]{22,128}$")
 

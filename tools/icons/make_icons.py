@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generates sky-app's aircraft icons (PLAN.md D32): simple top-down silhouettes, nose up, in a
+Generates sky-app's aircraft icons: simple top-down silhouettes, nose up, in a
 64x64 viewBox. Each shape is drawn as the RIGHT half of its outline (from the nose, clockwise,
 to the tail on the centre line); the script mirrors it so every icon is exactly symmetric.
 Extra parts (engines, props, rotors) are separate sub-shapes, also mirrored where needed.

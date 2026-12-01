@@ -12,14 +12,14 @@ import se.andynet.skyapp.data.rules.RuleException
 import se.andynet.skyapp.data.rules.Rules
 import java.util.UUID
 
-/** A named filter built with the rule editor (PLAN.md D41). [match] is sky-alert's format. */
+/** A named filter built with the rule editor. [match] is sky-alert's format. */
 @Serializable
 data class SavedFilter(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "",
     val enabled: Boolean = true,
     val match: Node = Node.all(),
-    /** Only aircraft inside this area (PLAN.md D43), or null for anywhere. */
+    /** Only aircraft inside this area, or null for anywhere. */
     val region: Region? = null,
 ) {
     companion object {
@@ -32,7 +32,7 @@ data class SavedFilter(
 
 /**
  * Everything that decides what the map shows: the quick filter AND (if any saved filters are
- * on) at least one of them (D40/D41). Saved filters that don't compile are ignored.
+ * on) at least one of them. Saved filters that don't compile are ignored.
  */
 class ActiveFilter(val quick: MapFilter, saved: List<SavedFilter>) {
     private val matchers: List<Matcher> = saved.filter { it.enabled }.mapNotNull { f -> Rules.compileWithRegion(f.match, f.region) }

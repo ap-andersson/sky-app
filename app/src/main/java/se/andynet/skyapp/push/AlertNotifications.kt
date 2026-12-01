@@ -40,7 +40,7 @@ data class PushPayload(
 )
 
 /**
- * Shows sky-alert's pushes as the app's own notifications (PLAN.md D35): one per rule and
+ * Shows sky-alert's pushes as the app's own notifications: one per rule and
  * aircraft, updated in place while it's in range, tapping opens the map on the aircraft.
  */
 object AlertNotifications {

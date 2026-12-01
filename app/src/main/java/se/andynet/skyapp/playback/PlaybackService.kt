@@ -23,7 +23,7 @@ import se.andynet.skyapp.MainActivity
 import se.andynet.skyapp.data.Http
 
 /**
- * Plays live airband audio and recordings (PLAN.md D24). Media3 handles the rest for us:
+ * Plays live airband audio and recordings. Media3 handles the rest for us:
  * the media notification, lock screen and system "now playing" controls, Bluetooth/headset
  * buttons and running as a foreground service while playing.
  *

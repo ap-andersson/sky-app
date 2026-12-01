@@ -90,13 +90,13 @@ fun MapScreen(
     /** "Alert me" in the aircraft sheet. */
     onCreateAlert: (Aircraft) -> Unit = {},
     /**
-     * False while another tab or Settings covers the map (PLAN.md D27). The map stays alive
+     * False while another tab or Settings covers the map. The map stays alive
      * (no reload) but stops polling and rendering, and hides its overlays and Back handling.
      */
     active: Boolean = true,
     /**
      * Poll even while the map is hidden, e.g. while an alert editor over another tab shows
-     * live matches and aircraft (PLAN.md D43). The MapView itself stays paused.
+     * live matches and aircraft. The MapView itself stays paused.
      */
     keepPolling: Boolean = false,
 ) {
@@ -108,13 +108,13 @@ fun MapScreen(
     val activeFilter by vm.activeFilter.collectAsStateWithLifecycle()
     val saved by vm.savedFilters.collectAsStateWithLifecycle()
     val filtersOpen by vm.filtersOpen.collectAsStateWithLifecycle()
-    // The base map (D48); `dark` is whether it's a dark map, which sets label and border colours.
+    // The base map; `dark` is whether it's a dark map, which sets label and border colours.
     val mapStyle = settings.mapStyle.resolve(isDark(settings.theme))
     val dark = mapStyle.dark
     var expanded by rememberSaveable { mutableStateOf(false) }
 
     // Poll only while the map is showing and the app is in the foreground. On return after
-    // a pause, the poll loop fills the gap in the trails from history (D18).
+    // a pause, the poll loop fills the gap in the trails from history.
     LaunchedEffect(vm, lifecycleOwner, active || keepPolling) {
         if (active || keepPolling) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.runPolling() }
     }
@@ -245,7 +245,7 @@ fun MapScreen(
         m.easeCamera(CameraUpdateFactory.newLatLngBounds(bounds, pad, top, pad, bottom), 600)
     }
 
-    // openAIP layers (D47): the key comes from tar1090's config.js; the opacity follows the
+    // openAIP layers: the key comes from tar1090's config.js; the opacity follows the
     // slider live while it's dragged and is saved when let go.
     var aipOpacityPreview by remember { mutableStateOf<Float?>(null) }
     val aip = settings.aip.let { a -> aipOpacityPreview?.let { a.copy(opacity = it) } ?: a }
@@ -260,7 +260,7 @@ fun MapScreen(
         AipMapLayers.apply(s, if (aipKeyState == AipKeyState.AVAILABLE) aipKey else null, aip, dark)
     }
 
-    // Follow the selected aircraft (D45): keep it in the middle as it moves. Pinch zoom and
+    // Follow the selected aircraft: keep it in the middle as it moves. Pinch zoom and
     // rotation turn around the middle meanwhile, so the plane stays put.
     val following by vm.following.collectAsStateWithLifecycle()
     LaunchedEffect(map, following) {
@@ -572,7 +572,7 @@ private class MapFeatures(
 
 private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings, filter: ActiveFilter): MapFeatures {
     st.historyTrack?.let { return historyFeatures(st, it) }
-    // The filter (D40): aircraft outside it are left out, or dimmed. The selected one always shows.
+    // The filter: aircraft outside it are left out, or dimmed. The selected one always shows.
     val shown = ArrayList<Pair<Aircraft, Boolean>>(st.aircraft.size)
     for (a in st.aircraft) {
         val match = !filter.isActive || a.hex == st.selectedHex || filter.matches(a, st.routeOf(a))
@@ -603,7 +603,7 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
     }
     val selectedTrail = ArrayList<Feature>()
     trailFeatures(st.selectedTrail, selectedTrail, gaps)
-    // Heading line for the selected plane only (D29), not on the ground.
+    // Heading line for the selected plane only, not on the ground.
     val heading = ArrayList<Feature>()
     val ticks = ArrayList<Feature>()
     st.selected?.let { a ->

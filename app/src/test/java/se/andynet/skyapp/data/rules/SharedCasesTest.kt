@@ -17,7 +17,7 @@ import se.andynet.skyapp.data.routes.Route
 
 /**
  * Runs sky-alert's shared matcher cases (copied by tools/sync-rule-cases.sh), so this port
- * and the Go original agree (PLAN.md D36).
+ * and the Go original agree.
  */
 class SharedCasesTest {
     private val json = Json { ignoreUnknownKeys = true }

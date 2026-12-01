@@ -77,7 +77,7 @@ enum class Tab(val label: String, @DrawableRes val icon: Int) {
     ALERTS("Alerts", AppIcons.Bell),
 }
 
-/** The nav bar's buttons (PLAN.md D38). Filters opens a sheet over the map, Settings a screen. */
+/** The nav bar's buttons. Filters opens a sheet over the map, Settings a screen. */
 private enum class BarItem(val label: String, @DrawableRes val icon: Int, val tab: Tab?) {
     MAP("Map", AppIcons.Map, Tab.MAP),
     FILTERS("Filters", AppIcons.Funnel, null),
@@ -191,7 +191,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     val mapActive = tab == Tab.MAP && !showSettings
 
     Box(Modifier.fillMaxSize()) {
-        // The map is always here (PLAN.md D27), so coming back to it is instant: no reload, and
+        // The map is always here, so coming back to it is instant: no reload, and
         // the trails fill in for the time away. Other screens cover it and block its touches.
         MapScreen(
             vm = mapVm,
@@ -231,7 +231,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
             navBar()
         }
 
-        // The rule editor for a saved filter (D41), over everything. The map keeps polling
+        // The rule editor for a saved filter, over everything. The map keeps polling
         // underneath so the editor's "matches now" count stays live.
         editingFilter?.let { f ->
             BackHandler { mapVm.closeEditor() }

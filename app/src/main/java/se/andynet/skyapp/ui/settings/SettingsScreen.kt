@@ -68,7 +68,7 @@ import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.data.SettingsRepository
 import se.andynet.skyapp.data.ThemeMode
 
-/** The pages Settings is split into (PLAN.md D46). */
+/** The pages Settings is split into. */
 private enum class SettingsPage(val title: String, val summary: String) {
     APPEARANCE("Appearance", "Theme"),
     MAP("Map", "Icons, trails, labels, filtered aircraft"),
@@ -275,7 +275,7 @@ private fun formatTrail(secs: Int): String = when {
 }
 
 /**
- * Aircraft types the icon table didn't recognise (PLAN.md D33), with Copy (to paste into a
+ * Aircraft types the icon table didn't recognise, with Copy (to paste into a
  * chat so they can be added) and Clear.
  */
 @Composable
@@ -350,7 +350,7 @@ private fun UrlField(label: String, value: String, onSave: (String) -> Unit) {
 }
 
 /**
- * The sync key (PLAN.md D34): shown, copied, replaced by one from another device, or made
+ * The sync key: shown, copied, replaced by one from another device, or made
  * anew. A change moves this device's notifications to the new key's alerts.
  */
 @Composable

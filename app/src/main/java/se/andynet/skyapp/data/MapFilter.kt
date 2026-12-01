@@ -5,7 +5,7 @@ import se.andynet.skyapp.data.adsb.Aircraft
 import se.andynet.skyapp.ui.map.AircraftIcons
 import se.andynet.skyapp.ui.map.IconClass
 
-/** Aircraft kinds for the filter chips, each a group of icon classes (PLAN.md D33/D40). */
+/** Aircraft kinds for the filter chips, each a group of icon classes. */
 enum class KindFilter(val title: String, val classes: Set<IconClass>) {
     AIRLINER("Airliners", setOf(IconClass.JET_NARROW, IconClass.JET_WIDE, IconClass.JET_QUAD)),
     REGIONAL("Regional jets", setOf(IconClass.JET_REGIONAL)),
@@ -27,7 +27,7 @@ enum class FlagFilter(val title: String) {
 }
 
 /**
- * What the map shows (PLAN.md D37/D40). Chips of the same kind are ORed (Airliners OR
+ * What the map shows. Chips of the same kind are ORed (Airliners OR
  * Helicopters), kinds are ANDed (… AND Military AND the altitude band AND the search).
  * An empty set or the full altitude range means "no condition".
  */

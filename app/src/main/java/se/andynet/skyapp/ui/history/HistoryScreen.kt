@@ -82,7 +82,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-/** History tab (PLAN.md D25): search sky-history, an aircraft's flights per day, and tracks. */
+/** History tab: search sky-history, an aircraft's flights per day, and tracks. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HistoryScreen(vm: HistoryViewModel, onShowTrack: (HistoryTrack) -> Unit, bottomPadding: Dp) {
@@ -465,7 +465,7 @@ private fun FlightActionsSheet(
                 title = "Show track on map",
                 subtitle = when (fa.hasTrace) {
                     null -> "Checking your receiver…"
-                    true -> "From your receiver (adsb.andynet.se)"
+                    true -> "From your receiver"
                     false -> "Not heard by your receiver that day"
                 },
                 enabled = fa.hasTrace == true,

@@ -5,7 +5,7 @@ import kotlinx.serialization.builtins.ListSerializer
 
 /**
  * An aircraft type the icon table didn't know (it got its icon from the ADS-B category or the
- * generic plane). Collected on the phone so they can be added to the table (PLAN.md D33).
+ * generic plane). Collected on the phone so they can be added to the table.
  */
 @Serializable
 data class UnknownType(
