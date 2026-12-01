@@ -73,6 +73,9 @@ object AlertNotifications {
             nm.cancel(tag, 0)
             return
         }
+        // An update only refreshes a notification that's still showing: once it has been
+        // swiped away or tapped, new numbers for the same visit mustn't bring it back.
+        if (p.kind == "update" && !isShowing(context, tag)) return
         val channel = when {
             p.prio >= 4 -> CH_HIGH
             p.prio <= 2 -> CH_LOW
@@ -105,6 +108,9 @@ object AlertNotifications {
             // Notifications not allowed: the Alerts screen shows that and asks again.
         }
     }
+
+    private fun isShowing(context: Context, tag: String): Boolean =
+        context.getSystemService(NotificationManager::class.java).activeNotifications.any { it.tag == tag && it.id == 0 }
 
     /** The aircraft's photo as a small bitmap, if planespotters has one (cached per run). */
     private suspend fun photo(hex: String): Bitmap? = withTimeoutOrNull(5000) {
