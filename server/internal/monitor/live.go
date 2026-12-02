@@ -13,9 +13,10 @@ import (
 
 // Live notifications: a notification that was sent on its own (not folded into a rate
 // limit summary) is kept up to date on the phone through its ntfy sequence id. While
-// the aircraft matches, the numbers are refreshed every UpdateEvery. When it is no
-// longer heard, or no longer matches, the notification is marked so; for low priority
-// rules it is deleted instead. If the aircraft comes back, it is shown live again.
+// the aircraft matches, the numbers are refreshed every UpdateEvery. When it no longer
+// matches, updates stop. When it is no longer heard, the notification is marked out of
+// range; for low priority rules it is deleted instead. If the aircraft comes back (or
+// matches again), it is shown live again.
 
 const (
 	// UpdateEvery is how often a live notification is refreshed.
@@ -120,19 +121,15 @@ func (m *Monitor) refreshLive(now time.Time, snap *aircraft.Snapshot, rs []*rule
 			out = append(out, notify.Mark(n.msg, notify.Gone, n.lastSeen))
 
 		case !m.eng.Matched(n.ruleID, n.hex):
+			// Still heard but no longer matching: the notification just stops updating (no
+			// "no longer matching" mark). It's still marked out of range once it's gone.
 			if n.state == stateUnmatched {
 				if now.Sub(n.changed) > forgetAfter {
 					delete(m.live, sid)
 				}
 				continue
 			}
-			if low {
-				out = append(out, deleteMsg(n.msg))
-				delete(m.live, sid)
-				continue
-			}
-			n.state, n.changed, n.lastSent = stateUnmatched, now, now
-			out = append(out, notify.Mark(n.msg, notify.Unmatched, now))
+			n.state, n.changed = stateUnmatched, now
 
 		default: // matches
 			if n.state == stateLive && now.Sub(n.lastSent) < UpdateEvery {

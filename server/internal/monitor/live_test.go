@@ -90,8 +90,13 @@ func TestLiveNotifications(t *testing.T) {
 	civil := mil
 	civil.DBFlags = 0
 	_, upd = step(m, gone.Add(3*time.Minute), []aircraft.Aircraft{civil}, rs)
-	if len(upd) != 1 || !strings.HasPrefix(upd[0].Title, notify.Unmatched) || !strings.HasPrefix(upd[0].Message, "Stopped matching") {
-		t.Errorf("unmatched: %+v", upd)
+	if len(upd) != 0 {
+		t.Errorf("unmatched should send nothing: %+v", upd)
+	}
+	// ... and once it's gone after that, it's still marked out of range.
+	_, upd = step(m, gone.Add(3*time.Minute+30*time.Second), nil, rs)
+	if len(upd) != 1 || !strings.HasPrefix(upd[0].Title, notify.Gone) {
+		t.Errorf("gone after unmatched: %+v", upd)
 	}
 
 	// A rule that is removed is forgotten without touching the notification.

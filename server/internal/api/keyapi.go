@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net"
@@ -251,6 +252,11 @@ func (k *keyAPI) saveRule(w http.ResponseWriter, r *http.Request, rule rules.Rul
 		k.s.internal(w, err)
 		return
 	}
+	// The whole rule, so a surprising alert can be traced back to what was saved and when.
+	match, _ := json.Marshal(rule.Match)
+	region, _ := json.Marshal(rule.Region)
+	slog.Info("key rule saved", "rule", rule.ID, "name", rule.Name, "enabled", rule.IsEnabled(),
+		"new", code == http.StatusCreated, "match", string(match), "region", string(region))
 	writeJSON(w, code, rule)
 }
 
@@ -306,6 +312,9 @@ func (k *keyAPI) deleteRule(w http.ResponseWriter, r *http.Request, owner string
 		return
 	}
 	err := k.s.Store.DeleteOwnedRule(r.Context(), owner, r.PathValue("id"))
+	if err == nil {
+		slog.Info("key rule deleted", "rule", r.PathValue("id"))
+	}
 	if errors.Is(err, store.ErrNotFound) {
 		writeErr(w, http.StatusNotFound, "no such rule")
 		return
