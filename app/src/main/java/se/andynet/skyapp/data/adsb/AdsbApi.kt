@@ -24,12 +24,19 @@ data class Receiver(
 )
 
 /**
+ * The flight field as a callsign: without padding, and null when there is none.
+ * `@` is character 0 in the Mode S set, sent for empty positions; some transponders
+ * send nothing but `@@@@@@@@`, which tar1090 also shows as no callsign.
+ */
+fun cleanCallsign(flight: String?): String? = flight?.replace("@", "")?.trim()?.ifEmpty { null }
+
+/**
  * One aircraft from aircraft.json. The raw object is kept so the detail screen
  * can show every field, while the map uses the typed accessors below.
  */
 class Aircraft(val raw: JsonObject) {
     val hex: String = raw.str("hex") ?: ""
-    val callsign: String? = raw.str("flight")?.trim()?.ifEmpty { null }
+    val callsign: String? = cleanCallsign(raw.str("flight"))
     val registration: String? = raw.str("r")
     val typeCode: String? = raw.str("t")
     val description: String? = raw.str("desc")
