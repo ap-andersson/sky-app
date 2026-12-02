@@ -80,7 +80,7 @@ func TestPushIsEncryptedAndReadable(t *testing.T) {
 
 	vpriv, vpub, _ := webpush.GenerateVAPIDKeys()
 	p := &Pusher{
-		VAPIDPublic: vpub, VAPIDPrivate: vpriv, Subscriber: "https://github.com/ap-andersson/sky-alert",
+		VAPIDPublic: vpub, VAPIDPrivate: vpriv, Subscriber: "https://github.com/ap-andersson/sky-app",
 		Devices: func(ctx context.Context, owner string) ([]PushDevice, error) {
 			return []PushDevice{{ID: "d1", Endpoint: srv.URL + "/upXYZ", P256dh: b64(priv.PublicKey().Bytes()), Auth: b64(auth)}}, nil
 		},

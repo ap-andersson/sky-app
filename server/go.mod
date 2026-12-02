@@ -1,4 +1,4 @@
-module github.com/ap-andersson/sky-alert
+module github.com/ap-andersson/sky-app/server
 
 go 1.26.0
 

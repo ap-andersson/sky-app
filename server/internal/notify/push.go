@@ -24,7 +24,7 @@ type PushDevice struct {
 	Auth     string
 }
 
-// Pusher sends sync-key notifications (D14) to every device of the key.
+// Pusher sends notifications to every device of a sync key.
 type Pusher struct {
 	Devices      func(ctx context.Context, owner string) ([]PushDevice, error)
 	Gone         func(ctx context.Context, deviceID string) // the endpoint no longer exists

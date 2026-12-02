@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
 )
 
 func fp(f float64) *float64 { return &f }
@@ -159,83 +159,6 @@ func TestCompileAll(t *testing.T) {
 	}
 	if _, err := CompileAll([]Rule{{ID: "a", Match: m}, {ID: "a", Match: m}}); err == nil {
 		t.Error("duplicate ids should fail")
-	}
-}
-
-func TestLibrary(t *testing.T) {
-	home := [2]float64{58.4, 15.8}
-	lib := &Library{
-		Areas: map[string]Region{"lkp": {Type: "circle", Center: &home, RadiusKm: 15}},
-		Lists: map[string][]string{
-			"mil-types": {"A400", "C130", " ", "C17"},
-			"gov-calls": {"SVF*", "POLIS*"},
-			"gov-re":    {`^SVF\d+$`, `^POLIS`},
-			"bad-re":    {"("},
-			"empty":     {" "},
-		},
-	}
-	cond := func(field, cmp, list string) Rule {
-		return Rule{ID: "r", Match: Node{Op: "all", Items: []Node{{Field: field, Cmp: cmp, List: list}}}}
-	}
-	cases := []struct {
-		name string
-		rule Rule
-		want [3]bool // hercules, ryanair, unknown
-	}{
-		{"is one of list", cond("type", "eq", "mil-types"), [3]bool{true, false, false}},
-		{"wildcard list", cond("callsign", "glob", "gov-calls"), [3]bool{true, false, false}},
-		{"regex list", cond("callsign", "regex", "gov-re"), [3]bool{true, false, false}},
-		{"list on another field", cond("reg", "eq", "mil-types"), [3]bool{false, false, false}},
-	}
-	for _, tc := range cases {
-		c, err := CompileWith(tc.rule, lib)
-		if err != nil {
-			t.Fatalf("%s: %v", tc.name, err)
-		}
-		for i, a := range []aircraft.Aircraft{hercules, ryanair, unknown} {
-			if got := c.Matches(&Ctx{A: &a}); got != tc.want[i] {
-				t.Errorf("%s: aircraft %d: got %v, want %v", tc.name, i, got, tc.want[i])
-			}
-		}
-	}
-
-	// A saved area works like a drawn one.
-	r := cond("type", "eq", "mil-types")
-	r.Area = "lkp"
-	c, err := CompileWith(r, lib)
-	if err != nil || !c.Matches(&Ctx{A: &hercules}) {
-		t.Errorf("saved area: %v", err)
-	}
-	if area, lists := r.Refs(); area != "lkp" || len(lists) != 1 || lists[0] != "mil-types" {
-		t.Errorf("refs: %q %v", area, lists)
-	}
-
-	errs := map[string]Rule{
-		"unknown saved list":  cond("type", "eq", "nope"),
-		"bad regex":           cond("callsign", "regex", "bad-re"),
-		"is empty":            cond("type", "eq", "empty"),
-		"only work with text": cond("alt", "lt", "mil-types"),
-		"not \"between\"":     cond("squawk", "between", "mil-types"),
-		"unknown saved area":  func() Rule { r := cond("type", "eq", "mil-types"); r.Area = "nope"; return r }(),
-		"both a saved area": func() Rule {
-			r := cond("type", "eq", "mil-types")
-			r.Area, r.Region = "lkp", &Region{Type: "circle", Center: &home, RadiusKm: 1}
-			return r
-		}(),
-		"either values or a saved list": func() Rule {
-			r := cond("type", "eq", "mil-types")
-			r.Match.Items[0].Value = []byte(`"A400"`)
-			return r
-		}(),
-	}
-	for want, r := range errs {
-		_, err := CompileWith(r, lib)
-		if err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("got %v, want error containing %q", err, want)
-		}
-	}
-	if _, err := Compile(cond("type", "eq", "mil-types")); err == nil {
-		t.Error("a list without a library should fail")
 	}
 }
 

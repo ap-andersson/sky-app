@@ -2,17 +2,15 @@ package notify
 
 import (
 	"fmt"
-	"net/url"
 	"strings"
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
-	"github.com/ap-andersson/sky-alert/internal/engine"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/engine"
 )
 
-// Format turns an event into a notification. linkBase is the tar1090 URL the
-// notification opens (e.g. https://adsb.andynet.se/).
-func Format(ev engine.Event, defaultTopic, linkBase string) Message {
+// Format turns an event into a notification.
+func Format(ev engine.Event) Message {
 	a := ev.Aircraft
 	r := ev.Rule
 
@@ -58,55 +56,28 @@ func Format(ev engine.Event, defaultTopic, linkBase string) Message {
 		lines = append(lines, strings.Join(info, " · "))
 	}
 
-	topic := r.Notify.Topic
-	if topic == "" {
-		topic = defaultTopic
-	}
-	m := Message{
-		Topic:    topic,
+	return Message{
 		Title:    title,
 		Message:  strings.Join(lines, "\n"),
 		Priority: r.Priority,
-		Tags:     r.Notify.Tags,
 		Owner:    r.Owner,
 		Hex:      a.Hex,
 		Type:     a.TypeCode,
 		RuleID:   r.ID,
 		State:    "live",
 	}
-	if linkBase != "" {
-		m.Click = strings.TrimRight(linkBase, "/") + "/?icao=" + url.QueryEscape(a.Hex)
-	}
-	return m
 }
 
-// Gone and Unmatched are the states a sent notification is marked with when its aircraft
-// is no longer heard, or is still heard but no longer matches the rule.
-const (
-	Gone      = "Out of range"
-	Unmatched = "No longer matching"
-)
+// Gone is put in front of the title when the aircraft is no longer heard.
+const Gone = "Out of range"
 
-// Mark turns a notification into its marked version: the state in front of the title, a
-// matching emoji tag instead of the rule's tags, and when it happened.
-func Mark(m Message, state string, at time.Time) Message {
-	m.Title = state + " · " + m.Title
-	if state == Gone {
-		m.Tags = []string{"no_entry_sign"}
-	} else {
-		m.Tags = []string{"white_circle"}
-	}
-	when := "Last seen "
-	if state == Unmatched {
-		when = "Stopped matching "
-	}
-	m.Message = when + at.Format("15:04") + "\n" + m.Message
+// MarkGone turns a notification into its out-of-range version: the state in front of
+// the title, and when the aircraft was last heard.
+func MarkGone(m Message, at time.Time) Message {
+	m.Title = Gone + " · " + m.Title
+	m.Message = "Last seen " + at.Format("15:04") + "\n" + m.Message
 	m.Update = true
-	if state == Gone {
-		m.State = "gone"
-	} else {
-		m.State = "unmatched"
-	}
+	m.State = "gone"
 	return m
 }
 

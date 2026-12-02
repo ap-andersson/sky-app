@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
 )
 
 // Source reads one aircraft.json URL.

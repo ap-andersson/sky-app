@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/monitor"
-	"github.com/ap-andersson/sky-alert/internal/store"
+	"github.com/ap-andersson/sky-app/server/internal/monitor"
+	"github.com/ap-andersson/sky-app/server/internal/store"
 )
 
 const (
@@ -25,7 +25,7 @@ func newKeyServer(t *testing.T, limits KeyLimits) (http.Handler, *store.Store) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { st.Close() })
-	mon := monitor.New(monitor.Config{Poll: time.Second, MaxSeen: time.Minute}, nil, st)
+	mon := monitor.New(monitor.Config{Poll: time.Second, MaxSeen: time.Minute}, st)
 	return (&Server{Store: st, Monitor: mon, Limits: limits}).Handler(), st
 }
 
@@ -85,10 +85,6 @@ func TestKeyRulesAreIsolated(t *testing.T) {
 	if c := kdo(t, h, call{"DELETE", "/api/v1/k/" + keyB + "/rules/" + created.ID, "", true, ""}).Code; c != 404 {
 		t.Errorf("foreign delete: %d", c)
 	}
-	// The web UI's rule list (LAN) doesn't show key rules.
-	if got := kdo(t, h, call{"GET", "/api/rules", "", false, ""}).Body.String(); strings.Contains(got, created.ID) {
-		t.Errorf("admin list shows a key rule: %s", got)
-	}
 	if c := kdo(t, h, call{"PUT", "/api/v1/k/" + keyA + "/rules/" + created.ID, strings.Replace(ruleJSON, "Military", "Mil", 1), true, ""}).Code; c != 200 {
 		t.Errorf("own update: %d", c)
 	}
@@ -99,13 +95,13 @@ func TestKeyRulesAreIsolated(t *testing.T) {
 
 func TestAdminIsNotServedThroughTheProxy(t *testing.T) {
 	h, _ := newKeyServer(t, KeyLimits{})
-	for _, p := range []string{"/api/rules", "/api/status", "/api/alerts", "/", "/api/export"} {
+	for _, p := range []string{"/api/status", "/"} {
 		if c := kdo(t, h, call{"GET", p, "", true, ""}).Code; c != 404 {
 			t.Errorf("proxied %s: %d, want 404", p, c)
 		}
-	}
-	if c := kdo(t, h, call{"GET", "/api/rules", "", false, ""}).Code; c != 200 {
-		t.Errorf("LAN /api/rules: %d", c)
+		if c := kdo(t, h, call{"GET", p, "", false, ""}).Code; c != 200 {
+			t.Errorf("LAN %s: %d", p, c)
+		}
 	}
 	if c := kdo(t, h, call{"GET", "/api/v1/info", "", true, ""}).Code; c != 200 {
 		t.Errorf("proxied /api/v1/info: %d", c)
@@ -117,13 +113,9 @@ func TestKeyValidationAndRules(t *testing.T) {
 	if c := kdo(t, h, call{"GET", "/api/v1/k/short/rules", "", true, ""}).Code; c != 400 {
 		t.Errorf("short key: %d", c)
 	}
-	bad := `{"name":"x","match":{"op":"all","items":[{"field":"type","cmp":"in","list":"mil"}]},"notify":{}}`
+	bad := `{"name":"x","match":{"op":"all","items":[{"field":"nope","cmp":"is"}]},"notify":{}}`
 	if rec := kdo(t, h, call{"POST", "/api/v1/k/" + keyA + "/rules", bad, true, ""}); rec.Code != 400 {
-		t.Errorf("library list in a key rule: %d %s", rec.Code, rec.Body)
-	}
-	area := `{"name":"x","area":"home","match":{"op":"all","items":[{"field":"military","cmp":"is"}]},"notify":{}}`
-	if c := kdo(t, h, call{"POST", "/api/v1/k/" + keyA + "/rules", area, true, ""}).Code; c != 400 {
-		t.Errorf("saved area in a key rule: %d", c)
+		t.Errorf("unknown field in a key rule: %d %s", rec.Code, rec.Body)
 	}
 }
 

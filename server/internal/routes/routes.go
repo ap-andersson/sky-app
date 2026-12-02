@@ -20,7 +20,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
 )
 
 // DefaultURL is adsb.im's routeset endpoint over plain HTTP.

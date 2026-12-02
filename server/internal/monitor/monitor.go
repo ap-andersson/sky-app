@@ -1,5 +1,5 @@
 // Package monitor runs the poll → match → notify loop and holds the live state the
-// web UI shows.
+// status page shows.
 package monitor
 
 import (
@@ -10,39 +10,32 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
-	"github.com/ap-andersson/sky-alert/internal/engine"
-	"github.com/ap-andersson/sky-alert/internal/notify"
-	"github.com/ap-andersson/sky-alert/internal/routes"
-	"github.com/ap-andersson/sky-alert/internal/rules"
-	"github.com/ap-andersson/sky-alert/internal/source"
-	"github.com/ap-andersson/sky-alert/internal/store"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/engine"
+	"github.com/ap-andersson/sky-app/server/internal/notify"
+	"github.com/ap-andersson/sky-app/server/internal/routes"
+	"github.com/ap-andersson/sky-app/server/internal/rules"
+	"github.com/ap-andersson/sky-app/server/internal/source"
+	"github.com/ap-andersson/sky-app/server/internal/store"
 )
 
 // Config is what the monitor needs from the environment.
 type Config struct {
-	SourceURL     string
-	Poll          time.Duration
-	MaxSeen       time.Duration
-	Home          *rules.LatLon
-	NtfyURL       string
-	Topic         string
-	LinkBase      string
-	MaxPerMinute  int
-	DryRun        bool
-	KeepHistory   time.Duration
-	MapStyleDark  string // MapLibre style URLs for the region map
-	MapStyleLight string
-	Icon          string         // public PNG/JPEG URL for the notification icon
-	Routes        *routes.Client // nil: no route lookups
-	KeyIdle       time.Duration  // sync keys unused this long and without devices are deleted (0: never)
+	SourceURL    string
+	Poll         time.Duration
+	MaxSeen      time.Duration
+	Home         *rules.LatLon
+	MaxPerMinute int // notifications per key and minute before the rest are summarised
+	DryRun       bool
+	KeepHistory  time.Duration
+	Routes       *routes.Client // nil: no route lookups
+	KeyIdle      time.Duration  // sync keys unused this long and without devices are deleted (0: never)
 }
 
 // Monitor owns the loop. Its exported methods are safe to call from HTTP handlers.
 type Monitor struct {
 	cfg   Config
 	src   *source.Source
-	ntfy  *notify.Ntfy
 	store *store.Store
 
 	mu       sync.RWMutex
@@ -56,41 +49,35 @@ type Monitor struct {
 	lastSent time.Time
 
 	eng       *engine.Engine
-	throttle  *notify.Throttle            // web rules (ntfy)
 	throttles map[string]*notify.Throttle // per sync key
-	push      *notify.Pusher              // nil: key rules are matched but not sent
-	outbox   chan notify.Message
-	live     map[string]*liveNote // by sequence id; only touched by the poll loop
-	live_    int                  // len(live), for Status (under mu)
+	push      *notify.Pusher              // nil: rules are matched but nothing is sent
+	outbox    chan notify.Message
+	live      map[string]*liveNote // by sequence id; only touched by the poll loop
+	live_     int                  // len(live), for Status (under mu)
 }
 
 // New creates a monitor. Call LoadRules before Run.
-func New(cfg Config, ntfy *notify.Ntfy, st *store.Store) *Monitor {
+func New(cfg Config, st *store.Store) *Monitor {
 	return &Monitor{
-		cfg:      cfg,
-		src:      source.New(cfg.SourceURL),
-		ntfy:     ntfy,
-		store:    st,
-		eng:      engine.New(cfg.Home, cfg.MaxSeen),
-		throttle:  &notify.Throttle{Max: cfg.MaxPerMinute, Window: time.Minute, Topic: cfg.Topic},
+		cfg:       cfg,
+		src:       source.New(cfg.SourceURL),
+		store:     st,
+		eng:       engine.New(cfg.Home, cfg.MaxSeen),
 		throttles: map[string]*notify.Throttle{},
-		outbox:   make(chan notify.Message, 200),
-		live:     map[string]*liveNote{},
-		started:  time.Now(),
+		outbox:    make(chan notify.Message, 200),
+		live:      map[string]*liveNote{},
+		started:   time.Now(),
 	}
 }
 
-// SetPusher enables notifications for sync-key rules (D14).
+// SetPusher enables sending: without it, rules are matched but nothing is sent.
 func (m *Monitor) SetPusher(p *notify.Pusher) { m.push = p }
 
 // Pusher is the sync-key sender, or nil.
 func (m *Monitor) Pusher() *notify.Pusher { return m.push }
 
-// throttleFor is the rate limit of one owner ("" for web rules).
+// throttleFor is the rate limit of one sync key.
 func (m *Monitor) throttleFor(owner string) *notify.Throttle {
-	if owner == "" {
-		return m.throttle
-	}
 	t := m.throttles[owner]
 	if t == nil {
 		t = &notify.Throttle{Max: m.cfg.MaxPerMinute, Window: time.Minute, Owner: owner}
@@ -106,13 +93,9 @@ func (m *Monitor) LoadRules(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	lib, err := m.store.Library(ctx)
-	if err != nil {
-		return err
-	}
 	var rs []*rules.Compiled
 	for _, s := range stored {
-		c, err := rules.CompileWith(s.Rule, lib)
+		c, err := rules.Compile(s.Rule)
 		if err != nil {
 			slog.Error("skipping invalid rule", "rule", s.ID, "err", err)
 			continue
@@ -221,18 +204,17 @@ func (m *Monitor) poll(ctx context.Context) {
 		}
 		msgs = append(msgs, msg)
 	}
-	// Each owner has its own rate limit, so one key's busy rule can't hold back another's.
+	// Each key has its own rate limit, so one key's busy rule can't hold back another's.
 	byOwner := map[string][]notify.Message{}
 	for _, msg := range msgs {
 		byOwner[msg.Owner] = append(byOwner[msg.Owner], msg)
 	}
 	var out []notify.Message
-	out = append(out, m.throttle.Admit(now, byOwner[""])...)
 	for owner, t := range m.throttles {
 		out = append(out, t.Admit(now, byOwner[owner])...)
 	}
 	for owner, ms := range byOwner {
-		if _, ok := m.throttles[owner]; owner != "" && !ok {
+		if _, ok := m.throttles[owner]; !ok {
 			out = append(out, m.throttleFor(owner).Admit(now, ms)...)
 		}
 	}
@@ -241,7 +223,7 @@ func (m *Monitor) poll(ctx context.Context) {
 	// what is there instead of adding to it.
 	out = append(out, m.refreshLive(now, snap, rs, firedIDs)...)
 	m.mu.Lock()
-	m.pending = m.throttle.Pending()
+	m.pending = 0
 	for _, t := range m.throttles {
 		m.pending += t.Pending()
 	}
@@ -272,19 +254,16 @@ func (m *Monitor) sender(done chan<- struct{}) {
 	defer close(done)
 	for msg := range m.outbox {
 		if m.cfg.DryRun {
-			slog.Info("dry run: would notify", "topic", msg.Topic, "title", msg.Title, "message", msg.Message)
+			slog.Info("dry run: would notify", "title", msg.Title, "message", msg.Message)
 			m.setDelivery("dry-run", msg.AlertIDs)
 			continue
 		}
 		var err error
 		for attempt := 0; attempt < 3; attempt++ {
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			switch {
-			case msg.Owner == "":
-				err = m.ntfy.Send(ctx, msg)
-			case m.push != nil:
+			if m.push != nil {
 				err = m.push.Send(ctx, msg)
-			default:
+			} else {
 				err = errors.New("push is not configured")
 			}
 			cancel()
@@ -316,74 +295,20 @@ func (m *Monitor) sender(done chan<- struct{}) {
 	}
 }
 
-// SendTest sends a test notification straight away, bypassing the rate limit.
-func (m *Monitor) SendTest(ctx context.Context) error {
-	if m.cfg.DryRun {
-		return errors.New("dry run is on: nothing is sent")
-	}
-	return m.ntfy.Send(ctx, notify.Message{Topic: m.cfg.Topic, Title: "sky-alert test",
-		Message: "If you can read this, notifications work.", Tags: []string{"white_check_mark"},
-		Click: m.cfg.LinkBase, Icon: m.cfg.Icon})
-}
-
-// SendTestLive shows the life of a live notification on the phone: sent at high
-// priority, updated after wait, marked out of range after another wait.
-func (m *Monitor) SendTestLive(ctx context.Context, wait time.Duration, progress func(string)) error {
-	if m.cfg.DryRun {
-		return errors.New("dry run is on: nothing is sent")
-	}
-	base := notify.Message{Topic: m.cfg.Topic, Title: "Test: SE-TST", Priority: rules.PriorityHigh,
-		Tags: []string{"airplane"}, Icon: m.cfg.Icon, Click: m.cfg.LinkBase, SequenceID: "sa-test-live"}
-	steps := []struct {
-		wait time.Duration
-		msg  notify.Message
-		say  string
-	}{
-		{0, withBody(base, "SAAB 340 (SF34)\nSE-TST · 4A1234\n3000 ft · 180 kt · 20 km N"), "sent the first notification"},
-		{wait, withBody(base, "SAAB 340 (SF34)\nSE-TST · 4A1234\n4500 ft · 200 kt · 12 km N (updated)"), "updated it (same priority)"},
-		{wait, notify.Mark(withBody(base, "SAAB 340 (SF34)\nSE-TST · 4A1234\n4500 ft · 200 kt · 12 km N"), notify.Gone, time.Now().Add(wait)), "marked it out of range"},
-	}
-	for _, s := range steps {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(s.wait):
-		}
-		if err := m.ntfy.Send(ctx, s.msg); err != nil {
-			return err
-		}
-		progress(time.Now().Format("15:04:05 ") + s.say)
-	}
-	return nil
-}
-
-func withBody(m notify.Message, body string) notify.Message {
-	m.Message = body
-	return m
-}
-
-// Status is the health shown in the UI.
+// Status is the health shown on the status page.
 type Status struct {
-	SourceURL    string     `json:"source_url"`
-	LastPoll     *time.Time `json:"last_poll,omitempty"`
-	SourceError  string     `json:"source_error,omitempty"`
-	Aircraft     int        `json:"aircraft"`
-	RulesEnabled int        `json:"rules_enabled"`
-	NtfyURL      string     `json:"ntfy_url"`
-	Topic        string     `json:"topic"`
-	LastSent     *time.Time `json:"last_sent,omitempty"`
-	SendError    string     `json:"send_error,omitempty"`
-	Pending      int        `json:"pending"`
-	DryRun       bool       `json:"dry_run"`
-	HomeSet      bool       `json:"home_set"`
-	LinkBase     string     `json:"link_base"`
-	MaxPerMinute int        `json:"max_per_minute"`
-	Started      time.Time  `json:"started"`
-	// Home is shown on the region map. It is only sent to the UI, which has no login
-	// yet (LAN only, decision D6): add auth before exposing the UI.
-	Home              *rules.LatLon `json:"home,omitempty"`
-	MapStyleDark      string        `json:"map_style_dark"`
-	MapStyleLight     string        `json:"map_style_light"`
+	SourceURL         string        `json:"source_url"`
+	LastPoll          *time.Time    `json:"last_poll,omitempty"`
+	SourceError       string        `json:"source_error,omitempty"`
+	Aircraft          int           `json:"aircraft"`
+	RulesEnabled      int           `json:"rules_enabled"`
+	Push              bool          `json:"push"`
+	LastSent          *time.Time    `json:"last_sent,omitempty"`
+	SendError         string        `json:"send_error,omitempty"`
+	Pending           int           `json:"pending"`
+	DryRun            bool          `json:"dry_run"`
+	MaxPerMinute      int           `json:"max_per_minute"`
+	Started           time.Time     `json:"started"`
 	LiveNotifications int           `json:"live_notifications"`
 	RouteAPI          string        `json:"route_api,omitempty"`
 	Routes            *routes.Stats `json:"routes,omitempty"`
@@ -394,10 +319,9 @@ func (m *Monitor) Status() Status {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	s := Status{SourceURL: m.cfg.SourceURL, SourceError: m.lastErr, RulesEnabled: len(m.rules),
-		NtfyURL: m.cfg.NtfyURL, Topic: m.cfg.Topic, SendError: m.sendErr, Pending: m.pending,
-		DryRun: m.cfg.DryRun, HomeSet: m.cfg.Home != nil, LinkBase: m.cfg.LinkBase,
-		MaxPerMinute: m.cfg.MaxPerMinute, Started: m.started, Home: m.cfg.Home,
-		MapStyleDark: m.cfg.MapStyleDark, MapStyleLight: m.cfg.MapStyleLight}
+		Push: m.push != nil, SendError: m.sendErr, Pending: m.pending,
+		DryRun:       m.cfg.DryRun,
+		MaxPerMinute: m.cfg.MaxPerMinute, Started: m.started}
 	if !m.lastOK.IsZero() {
 		t := m.lastOK
 		s.LastPoll = &t
@@ -417,7 +341,7 @@ func (m *Monitor) Status() Status {
 	return s
 }
 
-// AircraftView is an aircraft as the UI shows it.
+// AircraftView is an aircraft with the rules it matches (for -once).
 type AircraftView struct {
 	Hex        string          `json:"hex"`
 	Reg        string          `json:"reg,omitempty"`
@@ -504,22 +428,6 @@ func (m *Monitor) Aircraft() []AircraftView {
 	}
 	sortViews(out)
 	return out
-}
-
-// Test returns the aircraft in view now that a (possibly unsaved) rule matches, and how
-// many aircraft were checked.
-func (m *Monitor) Test(c *rules.Compiled) ([]AircraftView, int) {
-	ac := m.fresh()
-	out := []AircraftView{}
-	for i := range ac {
-		v, ctx := m.view(&ac[i])
-		if c.Matches(ctx) {
-			v.Matches = []string{c.ID}
-			out = append(out, v)
-		}
-	}
-	sortViews(out)
-	return out, len(ac)
 }
 
 // PollOnce fetches one snapshot without matching or notifying (for -once).

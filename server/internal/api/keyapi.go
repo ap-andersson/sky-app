@@ -15,13 +15,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/notify"
-	"github.com/ap-andersson/sky-alert/internal/rules"
-	"github.com/ap-andersson/sky-alert/internal/store"
+	"github.com/ap-andersson/sky-app/server/internal/notify"
+	"github.com/ap-andersson/sky-app/server/internal/rules"
+	"github.com/ap-andersson/sky-app/server/internal/store"
 )
 
-// The sync-key API for sky-app (D14), the only part of sky-alert meant to be reachable
-// from the internet:
+// The sync-key API for sky-app, the only part of sky-alert meant to be reachable from
+// the internet:
 //
 //	GET    /api/v1/info                     VAPID public key and limits
 //	GET    /api/v1/k/{key}/rules            the key's rules, with alert counts
@@ -221,17 +221,12 @@ func (k *keyAPI) listRules(w http.ResponseWriter, r *http.Request, owner string)
 	writeJSON(w, http.StatusOK, out)
 }
 
-// validateKeyRule checks a rule from the app. Key rules can't use the library (it belongs
-// to the web rules) or pick an ntfy topic.
+// validateKeyRule checks a rule from the app.
 func validateKeyRule(rule *rules.Rule) error {
-	if rule.Area != "" {
-		return errors.New("saved areas are only for web rules; draw a region instead")
-	}
-	rule.Notify.Topic = ""
 	if len(rule.Name) > 100 {
 		return errors.New("name is too long")
 	}
-	return validate(rule, nil)
+	return validate(rule)
 }
 
 func (k *keyAPI) saveRule(w http.ResponseWriter, r *http.Request, rule rules.Rule, code int) {

@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
 )
 
 // LatLon is a position in degrees.
@@ -161,31 +161,10 @@ func Fields() []FieldInfo {
 	return out
 }
 
-func compileCondition(n *Node, lib *Library) (matcher, error) {
+func compileCondition(n *Node) (matcher, error) {
 	f, ok := fields[n.Field]
 	if !ok {
 		return nil, fmt.Errorf("unknown field %q", n.Field)
-	}
-	if n.List != "" {
-		if len(n.Value) > 0 {
-			return nil, fmt.Errorf("a condition has either values or a saved list, not both")
-		}
-		if f.kind != kindString {
-			return nil, fmt.Errorf("saved lists only work with text fields, not %q", n.Field)
-		}
-		switch n.Cmp {
-		case "eq", "in", "glob", "contains", "regex":
-		default:
-			return nil, fmt.Errorf("saved lists work with is one of, wildcard, contains and regex, not %q", n.Cmp)
-		}
-		var vals []string
-		if lib != nil {
-			vals, ok = lib.Lists[n.List]
-		}
-		if !ok {
-			return nil, fmt.Errorf("unknown saved list %q", n.List)
-		}
-		return compileStrings(f, n, vals)
 	}
 	if n.Cmp == "exists" {
 		want := true
@@ -236,8 +215,7 @@ func compileString(f field, n *Node) (matcher, error) {
 	return compileStrings(f, n, vals)
 }
 
-// compileStrings builds a text comparison over vals, typed in the rule or from a
-// saved list. For regex, each value is a pattern and any may match.
+// compileStrings builds a text comparison over vals. For regex, each value is a pattern and any may match.
 func compileStrings(f field, n *Node, vals []string) (matcher, error) {
 	var clean []string
 	for _, v := range vals {
@@ -246,9 +224,6 @@ func compileStrings(f field, n *Node, vals []string) (matcher, error) {
 		}
 	}
 	if len(clean) == 0 {
-		if n.List != "" {
-			return nil, fmt.Errorf("saved list %q is empty", n.List)
-		}
 		return nil, fmt.Errorf("%s needs a non-empty value", n.Cmp)
 	}
 	test, err := stringTest(n, clean)

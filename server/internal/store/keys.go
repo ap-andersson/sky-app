@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Sync keys and their devices (D14). A sync key is a secret the app makes; only its
+// Sync keys and their devices. A sync key is a secret the app makes; only its
 // SHA-256 hash (the "owner") is stored, so the database doesn't reveal keys.
 
 // ErrLimit is returned when a key has as many rules or devices as it may have.
@@ -58,7 +58,7 @@ func (s *Store) CountKeyRules(ctx context.Context, owner string) (int, error) {
 	return n, err
 }
 
-// KeyStats is an overview of sync keys for the admin status.
+// KeyStats is an overview of sync keys for the status page.
 type KeyStats struct {
 	Keys    int `json:"keys"`
 	Devices int `json:"devices"`

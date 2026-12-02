@@ -34,7 +34,6 @@ type Node struct {
 	Field string          `json:"field,omitempty"`
 	Cmp   string          `json:"cmp,omitempty"`
 	Value json.RawMessage `json:"value,omitempty"`
-	List  string          `json:"list,omitempty"` // id of a saved list, instead of Value
 }
 
 // Mode decides when a matching aircraft causes a notification.
@@ -51,12 +50,10 @@ const (
 
 // Notify holds a rule's notification settings.
 type Notify struct {
-	Topic           string   `json:"topic,omitempty"`    // overrides the default topic
-	Priority        int      `json:"priority,omitempty"` // ntfy priority: 2 low, 3 default, 4 high
-	Tags            []string `json:"tags,omitempty"`     // ntfy tags/emoji shortcodes
-	Mode            Mode     `json:"mode,omitempty"`     // default sighting
-	RearmMinutes    int      `json:"rearm_minutes,omitempty"`
-	CooldownSeconds int      `json:"cooldown_seconds,omitempty"`
+	Priority        int  `json:"priority,omitempty"` // 2 low, 3 default, 4 high
+	Mode            Mode `json:"mode,omitempty"`     // default sighting
+	RearmMinutes    int  `json:"rearm_minutes,omitempty"`
+	CooldownSeconds int  `json:"cooldown_seconds,omitempty"`
 }
 
 // Rule is one alert rule as stored and edited.
@@ -64,12 +61,10 @@ type Rule struct {
 	ID      string  `json:"id"`
 	Name    string  `json:"name"`
 	Enabled *bool   `json:"enabled,omitempty"` // default true
-	Region  *Region `json:"region,omitempty"`  // drawn area; nil and no Area: anywhere
-	Area    string  `json:"area,omitempty"`    // id of a saved area in the library (instead of Region)
+	Region  *Region `json:"region,omitempty"`  // drawn area; nil: anywhere
 	Match   Node    `json:"match"`
 	Notify  Notify  `json:"notify"`
-	// Owner is the hash of the sync key the rule belongs to (sky-app, D14), or "" for a
-	// web rule made in this UI. Never sent to clients.
+	// Owner is the hash of the sync key the rule belongs to. Never sent to clients.
 	Owner string `json:"-"`
 }
 
@@ -99,23 +94,12 @@ func (c *Compiled) Matches(ctx *Ctx) bool {
 	return c.match(ctx)
 }
 
-// Library holds saved areas and lists that rules refer to by id (decision D13: rules
-// link to them, so editing one changes every rule using it).
-type Library struct {
-	Areas map[string]Region
-	Lists map[string][]string
-}
-
-// Compile validates a rule that uses no library items.
-func Compile(r Rule) (*Compiled, error) { return CompileWith(r, nil) }
-
-// CompileWith validates a rule, resolving saved areas and lists from lib, and prepares
-// it for evaluation. The result does not change when lib is changed later: compile again.
-func CompileWith(r Rule, lib *Library) (*Compiled, error) {
+// Compile validates a rule and prepares it for evaluation.
+func Compile(r Rule) (*Compiled, error) {
 	if strings.TrimSpace(r.ID) == "" {
 		return nil, fmt.Errorf("rule %q: id is required", r.Name)
 	}
-	m, err := compileNode(&r.Match, "match", 1, lib)
+	m, err := compileNode(&r.Match, "match", 1)
 	if err != nil {
 		return nil, fmt.Errorf("rule %q: %w", r.ID, err)
 	}
@@ -124,16 +108,6 @@ func CompileWith(r Rule, lib *Library) (*Compiled, error) {
 	}
 	c := &Compiled{Rule: r, match: m, Mode: r.Notify.Mode, Priority: r.Notify.Priority}
 	region := r.Region
-	if r.Area != "" {
-		if r.Region != nil {
-			return nil, fmt.Errorf("rule %q: has both a saved area and a drawn region", r.ID)
-		}
-		a, ok := lookupArea(lib, r.Area)
-		if !ok {
-			return nil, fmt.Errorf("rule %q: unknown saved area %q", r.ID, r.Area)
-		}
-		region = &a
-	}
 	if region != nil {
 		if c.inRegion, err = compileRegion(region); err != nil {
 			return nil, fmt.Errorf("rule %q: %w", r.ID, err)
@@ -164,34 +138,8 @@ func CompileWith(r Rule, lib *Library) (*Compiled, error) {
 	return c, nil
 }
 
-func lookupArea(lib *Library, id string) (Region, bool) {
-	if lib == nil {
-		return Region{}, false
-	}
-	a, ok := lib.Areas[id]
-	return a, ok
-}
-
-// Refs returns the ids of the saved area and lists a rule uses.
-func (r *Rule) Refs() (area string, lists []string) {
-	var walk func(n *Node)
-	walk = func(n *Node) {
-		if n.List != "" {
-			lists = append(lists, n.List)
-		}
-		for i := range n.Items {
-			walk(&n.Items[i])
-		}
-	}
-	walk(&r.Match)
-	return r.Area, lists
-}
-
 // CompileAll compiles every enabled rule and checks that ids are unique.
-func CompileAll(rs []Rule) ([]*Compiled, error) { return CompileAllWith(rs, nil) }
-
-// CompileAllWith is CompileAll with a library.
-func CompileAllWith(rs []Rule, lib *Library) ([]*Compiled, error) {
+func CompileAll(rs []Rule) ([]*Compiled, error) {
 	seen := map[string]bool{}
 	var out []*Compiled
 	for _, r := range rs {
@@ -199,7 +147,7 @@ func CompileAllWith(rs []Rule, lib *Library) ([]*Compiled, error) {
 			return nil, fmt.Errorf("duplicate rule id %q", r.ID)
 		}
 		seen[r.ID] = true
-		c, err := CompileWith(r, lib)
+		c, err := Compile(r)
 		if err != nil {
 			return nil, err
 		}
@@ -210,9 +158,9 @@ func CompileAllWith(rs []Rule, lib *Library) ([]*Compiled, error) {
 	return out, nil
 }
 
-func compileNode(n *Node, path string, depth int, lib *Library) (matcher, error) {
+func compileNode(n *Node, path string, depth int) (matcher, error) {
 	if n.Op != "" {
-		if n.Field != "" || n.Cmp != "" || len(n.Value) > 0 || n.List != "" {
+		if n.Field != "" || n.Cmp != "" || len(n.Value) > 0 {
 			return nil, fmt.Errorf("%s: a node is either a group (op) or a condition (field), not both", path)
 		}
 		if depth > MaxDepth {
@@ -223,7 +171,7 @@ func compileNode(n *Node, path string, depth int, lib *Library) (matcher, error)
 		}
 		ms := make([]matcher, len(n.Items))
 		for i := range n.Items {
-			m, err := compileNode(&n.Items[i], fmt.Sprintf("%s.items[%d]", path, i), depth+1, lib)
+			m, err := compileNode(&n.Items[i], fmt.Sprintf("%s.items[%d]", path, i), depth+1)
 			if err != nil {
 				return nil, err
 			}
@@ -260,7 +208,7 @@ func compileNode(n *Node, path string, depth int, lib *Library) (matcher, error)
 	if len(n.Items) > 0 {
 		return nil, fmt.Errorf("%s: a condition cannot have items", path)
 	}
-	m, err := compileCondition(n, lib)
+	m, err := compileCondition(n)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
@@ -274,16 +222,16 @@ func negate(m matcher, not bool) matcher {
 	return func(c *Ctx) bool { return !m(c) }
 }
 
-// The three priorities a rule can have, as ntfy priorities. Low rules' notifications are
-// deleted when the aircraft is gone; default and high ones are marked instead.
+// The three priorities a rule can have. Low rules' notifications are deleted when the
+// aircraft is gone; default and high ones are marked instead.
 const (
 	PriorityLow     = 2
 	PriorityDefault = 3
 	PriorityHigh    = 4
 )
 
-// NormalizePriority maps any ntfy priority (0 meaning unset) onto the three levels, so
-// rules saved with the older five levels keep working: 1 becomes low and 5 high.
+// NormalizePriority maps 0 to 5 (0 meaning unset) onto the three levels, so rules saved
+// with the older five levels keep working: 1 becomes low and 5 high.
 func NormalizePriority(p int) int {
 	switch {
 	case p == 0 || p == PriorityDefault:

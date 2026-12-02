@@ -5,10 +5,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
-	"github.com/ap-andersson/sky-alert/internal/engine"
-	"github.com/ap-andersson/sky-alert/internal/notify"
-	"github.com/ap-andersson/sky-alert/internal/rules"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/engine"
+	"github.com/ap-andersson/sky-app/server/internal/notify"
+	"github.com/ap-andersson/sky-app/server/internal/rules"
 )
 
 func fp(f float64) *float64 { return &f }
@@ -39,7 +39,7 @@ func step(m *Monitor, now time.Time, ac []aircraft.Aircraft, rs []*rules.Compile
 }
 
 func TestLiveNotifications(t *testing.T) {
-	m := &Monitor{cfg: Config{MaxSeen: time.Minute, Topic: "t", Icon: "https://x/icon.png"},
+	m := &Monitor{cfg: Config{MaxSeen: time.Minute},
 		eng: engine.New(nil, time.Minute), live: map[string]*liveNote{}}
 	high, low := rule(t, "high", 5), rule(t, "low", 2)
 	rs := []*rules.Compiled{high, low}
@@ -47,8 +47,7 @@ func TestLiveNotifications(t *testing.T) {
 	t0 := time.Date(2026, 11, 29, 14, 0, 0, 0, time.Local)
 
 	fired, upd := step(m, t0, []aircraft.Aircraft{mil}, rs)
-	if len(fired) != 2 || len(upd) != 0 || fired[0].SequenceID == "" || fired[0].SequenceID == fired[1].SequenceID ||
-		fired[0].Icon != "https://x/icon.png" {
+	if len(fired) != 2 || len(upd) != 0 || fired[0].SequenceID == "" || fired[0].SequenceID == fired[1].SequenceID {
 		t.Fatalf("first poll: fired %+v, updates %+v", fired, upd)
 	}
 
@@ -73,7 +72,7 @@ func TestLiveNotifications(t *testing.T) {
 	if !strings.HasPrefix(h.Title, notify.Gone) || h.Delete || !strings.HasPrefix(h.Message, "Last seen 14:02") || h.Priority != 4 {
 		t.Errorf("high gone: %+v", h)
 	}
-	if !l.Delete || l.Topic != "t" {
+	if !l.Delete || l.Hex != mil.Hex {
 		t.Errorf("low gone: %+v", l)
 	}
 	if _, upd = step(m, gone.Add(time.Minute), nil, rs); len(upd) != 0 {

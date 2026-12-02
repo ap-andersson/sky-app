@@ -5,14 +5,14 @@ import (
 	"encoding/hex"
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
-	"github.com/ap-andersson/sky-alert/internal/engine"
-	"github.com/ap-andersson/sky-alert/internal/notify"
-	"github.com/ap-andersson/sky-alert/internal/rules"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/engine"
+	"github.com/ap-andersson/sky-app/server/internal/notify"
+	"github.com/ap-andersson/sky-app/server/internal/rules"
 )
 
 // Live notifications: a notification that was sent on its own (not folded into a rate
-// limit summary) is kept up to date on the phone through its ntfy sequence id. While
+// limit summary) is kept up to date on the phone through its sequence id. While
 // the aircraft matches, the numbers are refreshed every UpdateEvery. When it no longer
 // matches, updates stop. When it is no longer heard, the notification is marked out of
 // range; for low priority rules it is deleted instead. If the aircraft comes back (or
@@ -45,8 +45,8 @@ type liveNote struct {
 	changed  time.Time // when state last changed
 }
 
-// seqID is the ntfy sequence id of a rule's notification for one aircraft. ntfy allows
-// only a limited set of characters, so it is a hash.
+// seqID is the id of a rule's notification for one aircraft. It is a hash, so it is
+// short and holds no rule or aircraft details.
 func seqID(ruleID, hex_ string) string {
 	h := sha256.Sum256([]byte(ruleID + "/" + hex_))
 	return "sa-" + hex.EncodeToString(h[:8])
@@ -118,7 +118,7 @@ func (m *Monitor) refreshLive(now time.Time, snap *aircraft.Snapshot, rs []*rule
 				continue
 			}
 			n.state, n.changed, n.lastSent = stateGone, now, now
-			out = append(out, notify.Mark(n.msg, notify.Gone, n.lastSeen))
+			out = append(out, notify.MarkGone(n.msg, n.lastSeen))
 
 		case !m.eng.Matched(n.ruleID, n.hex):
 			// Still heard but no longer matching: the notification just stops updating (no
@@ -149,14 +149,13 @@ func (m *Monitor) refreshLive(now time.Time, snap *aircraft.Snapshot, rs []*rule
 }
 
 func deleteMsg(m notify.Message) notify.Message {
-	return notify.Message{Topic: m.Topic, SequenceID: m.SequenceID, Title: m.Title, Delete: true, Update: true,
+	return notify.Message{SequenceID: m.SequenceID, Title: m.Title, Delete: true, Update: true,
 		Owner: m.Owner, Hex: m.Hex, Type: m.Type, RuleID: m.RuleID}
 }
 
-// format is notify.Format plus what the monitor adds: sequence id and icon.
+// format is notify.Format plus the sequence id.
 func (m *Monitor) format(ev engine.Event) notify.Message {
-	msg := notify.Format(ev, m.cfg.Topic, m.cfg.LinkBase)
+	msg := notify.Format(ev)
 	msg.SequenceID = seqID(ev.Rule.ID, ev.Aircraft.Hex)
-	msg.Icon = m.cfg.Icon
 	return msg
 }

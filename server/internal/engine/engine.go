@@ -5,8 +5,8 @@ package engine
 import (
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
-	"github.com/ap-andersson/sky-alert/internal/rules"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/rules"
 )
 
 // Event is a match that should be notified.
@@ -26,7 +26,7 @@ type state struct {
 }
 
 // Engine keeps per (rule, aircraft) state in memory. A restart forgets it, so whatever
-// matches at start-up is notified again (decision D10).
+// matches at start-up is notified again.
 type Engine struct {
 	Home    *rules.LatLon
 	MaxSeen time.Duration // ignore aircraft not heard from for longer than this

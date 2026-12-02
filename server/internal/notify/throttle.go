@@ -12,8 +12,7 @@ import (
 type Throttle struct {
 	Max    int
 	Window time.Duration
-	Topic  string // topic for summaries
-	Owner  string // sync key the summaries go to ("" for ntfy)
+	Owner  string // sync key the summaries go to
 
 	sent    []time.Time
 	pending []Message
@@ -73,11 +72,9 @@ func (t *Throttle) summary() Message {
 		lines = append(lines, fmt.Sprintf("… and %d more", len(t.pending)-show))
 	}
 	return Message{
-		Topic:    t.Topic,
 		Title:    fmt.Sprintf("%d more alerts (rate limited)", len(t.pending)),
 		Message:  strings.Join(lines, "\n"),
 		Priority: prio,
-		Tags:     []string{"hourglass"},
 		AlertIDs: ids,
 		Summary:  true,
 		Owner:    t.Owner,

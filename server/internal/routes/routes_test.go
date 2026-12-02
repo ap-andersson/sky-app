@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
 )
 
 func TestNormalize(t *testing.T) {

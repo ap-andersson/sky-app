@@ -6,7 +6,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/ap-andersson/sky-alert/internal/aircraft"
+	"github.com/ap-andersson/sky-app/server/internal/aircraft"
 )
 
 // The shared cases in testdata/match_cases.json are also run by sky-app's Kotlin matcher,
