@@ -136,6 +136,19 @@ private fun AppearanceSettings(settings: AppSettings, repo: SettingsRepository) 
             ) { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) }
         }
     }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Keep screen on", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                "The screen stays on while Sky App is open, e.g. on a tablet used as a display",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = settings.keepScreenOn,
+            onCheckedChange = { scope.launch { repo.setKeepScreenOn(it) } },
+        )
+    }
 }
 
 @Composable

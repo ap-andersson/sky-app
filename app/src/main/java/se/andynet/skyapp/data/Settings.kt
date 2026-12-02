@@ -71,6 +71,8 @@ data class AppSettings(
     val aip: AipSettings = AipSettings(),
     /** The base map: AUTO follows the app theme. */
     val mapStyle: MapStyle = MapStyle.AUTO,
+    /** Keep the screen on while the app is in front (e.g. a tablet used as a display). */
+    val keepScreenOn: Boolean = false,
 )
 
 /**
@@ -124,6 +126,7 @@ class SettingsRepository(private val context: Context) {
         val HEADING_LINE_MINUTES = intPreferencesKey("heading_line_minutes")
         val UNKNOWN_TYPES = stringPreferencesKey("unknown_types")
         val DIM_FILTERED = booleanPreferencesKey("dim_filtered")
+        val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val MAP_STYLE = stringPreferencesKey("map_style")
         val AIP_ENABLED = booleanPreferencesKey("aip_enabled")
         val AIP_CATEGORIES = stringPreferencesKey("aip_categories")
@@ -160,6 +163,7 @@ class SettingsRepository(private val context: Context) {
         showGroundObjects = this[Keys.SHOW_GROUND_OBJECTS] ?: false,
         headingLineMinutes = (this[Keys.HEADING_LINE_MINUTES] ?: 0).takeIf { it in Defaults.HEADING_LINE_MINUTES } ?: 0,
         dimFiltered = this[Keys.DIM_FILTERED] ?: false,
+        keepScreenOn = this[Keys.KEEP_SCREEN_ON] ?: false,
         alertsUrl = this[Keys.ALERTS_URL] ?: Defaults.ALERTS_URL,
         aip = AipSettings(
             enabled = this[Keys.AIP_ENABLED] ?: false,
@@ -222,6 +226,8 @@ class SettingsRepository(private val context: Context) {
     }
 
     suspend fun setDimFiltered(dim: Boolean) = context.dataStore.edit { it[Keys.DIM_FILTERED] = dim }
+
+    suspend fun setKeepScreenOn(on: Boolean) = context.dataStore.edit { it[Keys.KEEP_SCREEN_ON] = on }
 
     suspend fun setMapStyle(style: MapStyle) = context.dataStore.edit { it[Keys.MAP_STYLE] = style.name }
 
