@@ -146,7 +146,7 @@ object RuleText {
     }
 
     /** One line, e.g. "Type is one of A400, C130 and (Squawk is one of 7700 or Altitude is below 1000)". */
-    fun summary(n: Node): String = Drafts.fromNode(n)?.let { group(it, top = true) } ?: "Advanced rule (edit in sky-alert)"
+    fun summary(n: Node): String = Drafts.fromNode(n)?.let { group(it, top = true) } ?: "Advanced rule"
 
     private fun group(g: GroupDraft, top: Boolean): String {
         if (g.items.isEmpty()) return "No conditions"

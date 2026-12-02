@@ -2,11 +2,14 @@ name: Build
 
 # Every push and pull request: run the tests and build a release APK (kept as a workflow
 # artifact for 30 days). A tag like v0.2.0 also publishes a GitHub release with the APK.
+# Changes to the server alone don't need an APK, except to the rule cases both share.
 on:
   push:
     branches: [main, master]
     tags: ["v*"]
+    paths: ["**", "!server/**", "server/internal/rules/testdata/**"]
   pull_request:
+    paths: ["**", "!server/**", "server/internal/rules/testdata/**"]
   workflow_dispatch:
 
 permissions:

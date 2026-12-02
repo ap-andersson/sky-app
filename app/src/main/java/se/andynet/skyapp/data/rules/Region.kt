@@ -33,7 +33,7 @@ data class Region(
     }
 }
 
-/** Geometry for areas, the same as sky-alert's (Go `rules/region.go`, web `geo.ts`). */
+/** Geometry for areas, the same as sky-alert's (`server/internal/rules/region.go`). */
 object Geo {
     private const val R = 6371.0
     private const val RAD = Math.PI / 180
@@ -109,7 +109,7 @@ object Geo {
 
     /**
      * Adds [p] into the edge it lengthens least, so a point beside an edge bends that edge
-     * instead of joining the last and first points (sky-alert's web editor does the same).
+     * instead of joining the last and first points.
      */
     fun insertPoint(pts: List<List<Double>>, p: List<Double>): List<List<Double>> {
         if (pts.size < 3) return pts + listOf(p)

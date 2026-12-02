@@ -24,6 +24,8 @@ val signing: Map<String, String> = run {
 }
 
 android {
+    // The rule-matching cases shared with the alert server: both run the same file.
+    sourceSets.getByName("test").resources.srcDir("../server/internal/rules/testdata")
     namespace = "se.andynet.skyapp"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }

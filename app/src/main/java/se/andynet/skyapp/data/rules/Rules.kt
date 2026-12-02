@@ -14,9 +14,9 @@ import se.andynet.skyapp.data.routes.Route
 import java.util.Locale
 
 /**
- * A port of sky-alert's rule matcher (sky-alert `internal/rules`), so filters and alerts share
- * one format. Both run the same cases (`match_cases.json`, copied from sky-alert
- * by `tools/sync-rule-cases.sh`). Keep the two in step: change sky-alert first, then here.
+ * A port of the alert server's rule matcher (`server/internal/rules`), so filters and alerts
+ * share one format. Both run the same cases (`server/internal/rules/testdata/match_cases.json`).
+ * Keep the two in step: change the server first, then here.
  *
  * A node is a group ([op] "all"/"any", holding [items]) or a condition ([field], [cmp], [value]).
  * Either can be negated with [not]. A condition on a value the aircraft doesn't have never

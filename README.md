@@ -43,10 +43,10 @@ changed in Settings, so it works with any tar1090 / ultrafeeder install.
   lock-screen controls.
 - **History** – search past flights by registration, callsign, hex or type through
   [sky-history](https://github.com/ap-andersson/sky-history), and show a flight's track on the map.
-- **Alerts** – rules evaluated around the clock on the server by
-  sky-alert, delivered as end-to-end encrypted push
-  notifications through [UnifiedPush](https://unifiedpush.org/). No account: devices that share
-  a sync key share their alerts.
+- **Alerts** – rules evaluated around the clock by [sky-alert](server/), the small alert
+  server in this repo, delivered as end-to-end encrypted push notifications through
+  [UnifiedPush](https://unifiedpush.org/). No account: devices that share a sync key share
+  their alerts.
 
 ## Install
 
@@ -65,10 +65,20 @@ The app talks to four services. Their addresses are set in **Settings → Server
 | [tar1090](https://github.com/wiedehopf/tar1090) / [ultrafeeder](https://github.com/sdr-enthusiasts/docker-adsb-ultrafeeder) | Live aircraft, trails and tracks. The openAIP API key is read from its `config.js` (`OpenAIPAPIKey`). |
 | [airband-hub](https://github.com/ap-andersson/airband-hub) | Radio streams and recordings |
 | [sky-history](https://github.com/ap-andersson/sky-history) | Flight history search |
-| sky-alert | Alert rules and push notifications |
+| [sky-alert](server/) (in this repo) | Alert rules and push notifications |
 
 Everything except the live map is optional: a tab simply shows an error if its service
-can't be reached.
+can't be reached. To run your own alert server, see [server/README.md](server/README.md);
+it's a Docker image (`ghcr.io/ap-andersson/sky-alert`) that runs next to your receiver.
+
+## Repository layout
+
+| Path | |
+| --- | --- |
+| `app/` | The Android app |
+| `server/` | sky-alert, the alert server (Go) |
+| `tools/icons/` | Generates the aircraft icons |
+| `docs/` | README images |
 
 ## Building
 
@@ -97,8 +107,10 @@ keyPassword=…
 Without it the release APK is built unsigned.
 
 [GitHub Actions](.github/workflows/build.yml) runs the tests and builds a release APK on every
-push; pushing a tag like `v0.2.0` publishes a release with the APK attached. The signing key
-comes from these repository secrets:
+push; pushing a tag like `v0.2.0` publishes a release with the APK attached.
+[A second workflow](.github/workflows/server.yml) tests the server and publishes its image to
+ghcr.io: `edge` from master, and the version plus `latest` from tags, so app and server
+share version numbers. The APK's signing key comes from these repository secrets:
 
 | Secret | Value |
 | --- | --- |
@@ -112,8 +124,9 @@ comes from these repository secrets:
 Kotlin and Jetpack Compose (Material 3), [MapLibre Native](https://github.com/maplibre/maplibre-native)
 with [OpenFreeMap](https://openfreemap.org/) tiles, OkHttp, kotlinx.serialization, Media3 for
 playback, DataStore and the [UnifiedPush connector](https://unifiedpush.org/).
-The alert rule matcher is a port of sky-alert's; both run the same shared test cases
-(`tools/sync-rule-cases.sh` copies them over).
+The app's rule matcher is a port of the server's; both run the same test cases
+(`server/internal/rules/testdata/match_cases.json`). The server is Go with SQLite
+(modernc.org/sqlite, no cgo) and [webpush-go](https://github.com/SherClockHolmes/webpush-go).
 
 The aircraft icons are drawn for this project by `tools/icons/make_icons.py`.
 

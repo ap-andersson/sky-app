@@ -226,7 +226,7 @@ fun RuleEditor(
 
             if (!canSave) {
                 Text(
-                    "This rule nests deeper than the app's editor handles. It still works; edit it in sky-alert.",
+                    "This rule nests deeper than the app's editor handles. It still works, but can't be edited here.",
                     color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
                 )
                 return@Column
