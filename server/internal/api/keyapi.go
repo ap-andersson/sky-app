@@ -414,6 +414,8 @@ func (k *keyAPI) test(w http.ResponseWriter, r *http.Request, owner string) {
 	defer cancel()
 	err := p.SendPayload(ctx, owner, notify.Payload{V: 1, Kind: "test", ID: "sa-test", Title: "sky-alert test",
 		Body: "If you can read this, alerts reach this device.", Priority: 3, At: time.Now().Unix()})
+	n, _ := k.s.Store.Devices(r.Context(), owner)
+	slog.Info("test notification", "owner", owner[:12], "devices", len(n), "err", err)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err.Error())
 		return

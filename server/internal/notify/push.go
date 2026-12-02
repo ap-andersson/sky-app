@@ -111,11 +111,17 @@ func (p *Pusher) SendPayload(ctx context.Context, owner string, pl Payload) erro
 			Urgency: urgency, VAPIDPublicKey: p.VAPIDPublic, VAPIDPrivateKey: p.VAPIDPrivate,
 		})
 		if err != nil {
+			slog.Warn("push failed", "device", d.ID, "kind", pl.Kind, "err", err)
 			errs = append(errs, fmt.Errorf("device %s: %w", d.ID, err))
 			continue
 		}
 		b, _ := io.ReadAll(io.LimitReader(resp.Body, 300))
 		resp.Body.Close()
+		if resp.StatusCode/100 == 2 {
+			slog.Debug("pushed", "device", d.ID, "kind", pl.Kind, "status", resp.StatusCode)
+		} else {
+			slog.Warn("push refused", "device", d.ID, "kind", pl.Kind, "status", resp.Status, "body", strings.TrimSpace(string(b)))
+		}
 		switch {
 		case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
 			slog.Info("push endpoint gone, removing device", "device", d.ID)
