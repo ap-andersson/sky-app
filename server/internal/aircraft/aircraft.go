@@ -106,7 +106,14 @@ func (r *Route) IATACodes() string {
 }
 
 // Callsign is the flight field without its space padding.
-func (a *Aircraft) Callsign() string { return strings.TrimSpace(a.Flight) }
+func (a *Aircraft) Callsign() string { return CleanCallsign(a.Flight) }
+
+// CleanCallsign removes the padding from a flight field. '@' is character 0 in the
+// Mode S set, sent for empty positions; some transponders send only "@@@@@@@@",
+// which means no callsign (tar1090 shows it as none too).
+func CleanCallsign(flight string) string {
+	return strings.TrimSpace(strings.ReplaceAll(flight, "@", ""))
+}
 
 // Operator is the ICAO operator code at the start of the callsign: three letters
 // followed by a digit ("RCH123" gives "RCH"). Registration callsigns ("SEABC") and
@@ -139,7 +146,7 @@ func Decode(data []byte) (*Snapshot, error) {
 	for i := range s.Aircraft {
 		a := &s.Aircraft[i]
 		a.Hex = strings.ToLower(a.Hex)
-		a.Flight = strings.TrimSpace(a.Flight)
+		a.Flight = CleanCallsign(a.Flight)
 		raw := bytes.TrimSpace(a.RawAlt)
 		switch {
 		case len(raw) == 0 || string(raw) == "null":

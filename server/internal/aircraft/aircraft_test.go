@@ -30,6 +30,16 @@ func TestDecode(t *testing.T) {
 	}
 }
 
+func TestCleanCallsign(t *testing.T) {
+	for flight, want := range map[string]string{
+		"SAS123  ": "SAS123", "@@@@@@@@": "", "        ": "", "": "", "SEABC@@@": "SEABC",
+	} {
+		if got := CleanCallsign(flight); got != want {
+			t.Errorf("CleanCallsign(%q) = %q, want %q", flight, got, want)
+		}
+	}
+}
+
 func TestOperator(t *testing.T) {
 	for flight, want := range map[string]string{
 		"RCH123  ": "RCH", "svf01": "SVF", "SEABC": "", "DUKE11": "", "AB1": "", "": "", "GAF6A": "GAF", "1AB2": "",
