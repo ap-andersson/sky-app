@@ -262,6 +262,7 @@ fun AlertEditor(vm: AlertsViewModel, mapVm: MapViewModel) {
         onBack = vm::closeEditor,
         onDelete = if (e.isNew) null else ({ vm.delete(r.id) }),
         initialRegion = r.region,
+        confirmAbove = CONFIRM_ABOVE,
         onSave = { name, node, region ->
             vm.save(r.copy(name = name, match = node, region = region, notify = AlertNotify(
                 priority = priority,
@@ -311,3 +312,6 @@ private fun <T> Segments(options: List<Pair<T, String>>, selected: T, onSelect: 
         }
     }
 }
+
+/** An alert rule matching more aircraft than this right now asks before it's saved. */
+private const val CONFIRM_ABOVE = 3

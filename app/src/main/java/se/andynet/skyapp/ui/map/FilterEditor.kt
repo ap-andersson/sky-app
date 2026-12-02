@@ -59,6 +59,7 @@ import se.andynet.skyapp.data.rules.GroupMode
 import se.andynet.skyapp.data.rules.Node
 import se.andynet.skyapp.data.rules.Region
 import se.andynet.skyapp.data.rules.Geo
+import androidx.compose.material3.AlertDialog
 import se.andynet.skyapp.data.rules.RuleException
 import se.andynet.skyapp.data.rules.RuleText
 import se.andynet.skyapp.data.rules.Rules
@@ -111,7 +112,13 @@ fun RuleEditor(
     extra: @Composable () -> Unit = {},
     /** Extra top-bar actions; get the current name, the rule (null while invalid) and the area. */
     extraActions: @Composable (String, Node?, Region?) -> Unit = { _, _, _ -> },
+    /**
+     * Ask before saving a rule that matches more than this many aircraft right now (alerts:
+     * a half-edited "any" rule would otherwise notify about everything). Null: never ask.
+     */
+    confirmAbove: Int? = null,
 ) {
+    var confirming by remember(key) { mutableStateOf(false) }
     var name by rememberSaveable(key) { mutableStateOf(initialName) }
     var region by remember(key) { mutableStateOf(initialRegion) }
     var drawing by remember(key) { mutableStateOf(false) }
@@ -134,6 +141,22 @@ fun RuleEditor(
             state.aircraft.count { m(Ctx(it, state.routeOf(it))) }
         }
     }
+
+    if (confirming) AlertDialog(
+        onDismissRequest = { confirming = false },
+        title = { Text("Matches ${matching ?: 0} aircraft right now") },
+        text = {
+            Text(
+                "This alert would fire for ${matching ?: 0} aircraft on the map at once:\n\n" +
+                    RuleText.summary(node) + (region?.let { "\nInside: " + Geo.describe(it) } ?: "") +
+                    "\n\nSave it anyway?"
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { confirming = false; onSave(name.trim(), node, region) }) { Text("Save anyway") }
+        },
+        dismissButton = { TextButton(onClick = { confirming = false }) { Text("Keep editing") } },
+    )
     val canSave = parsed != null || isNew
 
     if (drawing) {
@@ -158,7 +181,10 @@ fun RuleEditor(
                         Icon(painterResource(AppIcons.Trash), "Delete", Modifier.size(20.dp))
                     }
                     TextButton(
-                        onClick = { onSave(name.trim(), node, region) },
+                        onClick = {
+                            val many = confirmAbove != null && (matching ?: 0) > confirmAbove
+                            if (many) confirming = true else onSave(name.trim(), node, region)
+                        },
                         enabled = canSave && error == null && name.isNotBlank() && !saving,
                     ) { Text(if (saving) "Saving…" else "Save") }
                 },
