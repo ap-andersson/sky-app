@@ -1,0 +1,24 @@
+# sky-alert next to ultrafeeder on hotbox. Joins ultrafeeder's existing "flying" network so
+# it can read http://ultrafeeder/data/aircraft.json; the ultrafeeder stack is not changed.
+#
+# Port 8090 serves both the web UI (LAN only) and the sync-key API for sky-app. The reverse
+# proxy forwards only /api/v1/ (see docs/deploy.md); sky-alert itself also refuses the admin
+# side to anything that came through a proxy (SKYALERT_ADMIN_VIA_PROXY).
+services:
+  sky-alert:
+    build: ./src          # until there is a published image
+    image: sky-alert:local
+    container_name: sky-alert
+    restart: unless-stopped
+    user: "1000:1000"     # owner of ./data
+    env_file: sky-alert.env
+    ports:
+      - "8090:8000"       # 8000 on hotbox is taken by sensor-pi-to-prom
+    volumes:
+      - ./data:/data
+    networks:
+      - flying
+
+networks:
+  flying:
+    external: true

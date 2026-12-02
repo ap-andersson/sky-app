@@ -1,0 +1,10 @@
+/bin/
+/data/
+*.db
+*.db-*
+.env
+deploy.env
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+sky-alert.env
