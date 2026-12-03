@@ -88,3 +88,57 @@ func TestStateIsPruned(t *testing.T) {
 		t.Errorf("state for removed rule not pruned")
 	}
 }
+
+func at(squawk string, lat, lon float64) []aircraft.Aircraft {
+	return []aircraft.Aircraft{{Hex: "abc123", Squawk: squawk, Lat: &lat, Lon: &lon}}
+}
+
+func TestConfirm(t *testing.T) {
+	r := rule(t, rules.ModeSighting)
+	e := New(nil, time.Minute)
+	e.Confirm, e.ConfirmPositions = 5*time.Second, 3
+	s := time.Second
+	steps := []struct {
+		at   time.Duration
+		a    []aircraft.Aircraft
+		want int
+	}{
+		// A glitch: one position, matching for a moment, then gone.
+		{0, at("7700", 58, 15), 0},
+		{1 * s, at("7700", 58, 15), 0},
+		{2 * s, at("1000", 58, 15), 0},
+		// A real one: matches on and on, but the position doesn't move for a while.
+		{10 * s, at("7700", 58, 15), 0},
+		{16 * s, at("7700", 58, 15), 0}, // long enough, but only one position
+		{17 * s, at("7700", 58.01, 15), 0},
+		{18 * s, at("7700", 58.02, 15), 1}, // third position: confirmed
+		{19 * s, at("7700", 58.03, 15), 0},
+		// Out and back in within the re-arm time: no new notification, even once confirmed.
+		{30 * s, at("1000", 58.04, 15), 0},
+		{40 * s, at("7700", 58.05, 15), 0},
+		{50 * s, at("7700", 58.06, 15), 0},
+		{51 * s, at("7700", 58.07, 15), 0},
+		{52 * s, nil, 0},
+		// No position at all (squawk only): time is enough.
+		{40 * time.Minute, ac("7700", 0), 0},
+		{40*time.Minute + 4*s, ac("7700", 0), 0},
+		{40*time.Minute + 5*s, ac("7700", 0), 1},
+	}
+	for i, st := range steps {
+		if got := run(e, r, st.at, st.a); got != st.want {
+			t.Errorf("step %d (%v): got %d events, want %d", i, st.at, got, st.want)
+		}
+	}
+	// The glitch left nothing behind that would hold back a later alert.
+	e2 := New(nil, time.Minute)
+	e2.Confirm, e2.ConfirmPositions = 5*time.Second, 3
+	run(e2, r, 0, at("7700", 58, 15))
+	run(e2, r, s, nil)
+	n := 0
+	for i := 0; i <= 6; i++ {
+		n += run(e2, r, time.Minute+time.Duration(i)*s, at("7700", 58+float64(i)/100, 15))
+	}
+	if n != 1 {
+		t.Errorf("after a glitch: got %d events, want 1", n)
+	}
+}

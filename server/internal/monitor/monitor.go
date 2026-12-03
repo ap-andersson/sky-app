@@ -24,6 +24,7 @@ type Config struct {
 	SourceURL    string
 	Poll         time.Duration
 	MaxSeen      time.Duration
+	Confirm      time.Duration // a match must hold this long, over 3 positions, to notify
 	Home         *rules.LatLon
 	MaxPerMinute int // notifications per key and minute before the rest are summarised
 	DryRun       bool
@@ -62,12 +63,20 @@ func New(cfg Config, st *store.Store) *Monitor {
 		cfg:       cfg,
 		src:       source.New(cfg.SourceURL),
 		store:     st,
-		eng:       engine.New(cfg.Home, cfg.MaxSeen),
+		eng:       newEngine(cfg),
 		throttles: map[string]*notify.Throttle{},
 		outbox:    make(chan notify.Message, 200),
 		live:      map[string]*liveNote{},
 		started:   time.Now(),
 	}
+}
+
+func newEngine(cfg Config) *engine.Engine {
+	e := engine.New(cfg.Home, cfg.MaxSeen)
+	if cfg.Confirm > 0 {
+		e.Confirm, e.ConfirmPositions = cfg.Confirm, 3
+	}
+	return e
 }
 
 // SetPusher enables sending: without it, rules are matched but nothing is sent.

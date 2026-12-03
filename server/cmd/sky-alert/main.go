@@ -8,6 +8,7 @@
 //	SKYALERT_SOURCE_URL     aircraft.json to poll (default http://ultrafeeder/data/aircraft.json)
 //	SKYALERT_POLL_INTERVAL  how often to poll (default 1s)
 //	SKYALERT_MAX_SEEN       ignore aircraft not heard from for longer than this (default 60s)
+//	SKYALERT_CONFIRM        a match must hold this long, over 3 positions, before it notifies (default 5s, 0: at once)
 //	SKYALERT_DATA_DIR       writable directory for sky-alert.db and vapid.json (default /data)
 //	SKYALERT_LISTEN         address for the API and status page (default :8000)
 //	SKYALERT_MAX_PER_MINUTE notifications per key and minute before the rest are summarised (default 10)
@@ -111,6 +112,9 @@ func loadConfig() (*config, error) {
 		return nil, err
 	}
 	if c.MaxSeen, err = envDuration("SKYALERT_MAX_SEEN", 60*time.Second); err != nil {
+		return nil, err
+	}
+	if c.Confirm, err = envDuration("SKYALERT_CONFIRM", 5*time.Second); err != nil {
 		return nil, err
 	}
 	if c.MaxPerMinute, err = envInt("SKYALERT_MAX_PER_MINUTE", 10); err != nil {

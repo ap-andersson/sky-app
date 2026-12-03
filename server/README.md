@@ -23,7 +23,8 @@ receiver ──aircraft.json──> sky-alert ──Web Push (encrypted)──> 
   (`internal/rules/testdata/match_cases.json`).
 - **A notification per rule and aircraft**, kept up to date every 2 minutes while the aircraft
   matches, and marked "Out of range" when it's gone (low priority ones are removed instead).
-  Each aircraft notifies once per visit; it can notify again after it has been away for the
+  A match has to hold for a few seconds and over 3 positions first, so one bad position doesn't
+  notify. Each aircraft notifies once per visit; it can notify again after it has been away for the
   rule's re-arm time.
 - **Rate limit**: at most `SKYALERT_MAX_PER_MINUTE` new notifications per key and minute; the
   rest are folded into one summary.
@@ -61,6 +62,7 @@ All are environment variables, all optional:
 | `SKYALERT_SOURCE_URL` | `http://ultrafeeder/data/aircraft.json` | The receiver's aircraft.json |
 | `SKYALERT_POLL_INTERVAL` | `1s` | |
 | `SKYALERT_MAX_SEEN` | `60s` | Aircraft not heard from for longer count as gone |
+| `SKYALERT_CONFIRM` | `5s` | A match must hold this long, over at least 3 different positions, before it notifies (`0`: at once) |
 | `SKYALERT_MAX_PER_MINUTE` | `10` | New notifications per key and minute before the rest are summarised |
 | `SKYALERT_HISTORY_DAYS` | `90` | How long alert history is kept |
 | `SKYALERT_ROUTE_API` | adsb.im | Route lookups by callsign; `off` disables them |
