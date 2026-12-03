@@ -1,0 +1,31 @@
+# Changelog
+
+Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
+
+## v0.1.4
+
+### App
+- **Climbing or descending**: the altitude in map labels gets ▲ or ▼. It's smoothed, so small corrections in level flight don't make it come and go: it takes 400 ft/min to show and 6 seconds before a change shows. The aircraft sheet uses the same.
+- The *Vertical rate* label field shows the rate itself, like `+1200fpm`.
+- **Aircraft colours match tar1090**: the same altitude colour scale as tar1090's default.
+- **Back from a History track goes back to History**, which keeps your search and scroll position. The ✕ on the track's banner still just closes it.
+- Opening an aircraft from a notification or the search zooms in less, so you see more of the area around it.
+- An aircraft that sends `@@@@@@@@` as its callsign is shown without one, as in tar1090.
+
+### Server (sky-alert)
+- **sky-alert now lives in this repository** (`server/`) and is published as `ghcr.io/ap-andersson/sky-alert` for amd64 and arm64.
+- It serves Sky App only: the old web UI, its rules and ntfy-topic delivery are gone, and a small status page on the local network takes their place. Upgrading removes the old web rules from the database; rules saved from the app are kept.
+- **Alerts wait for a stable match**: a match has to hold for 5 seconds and over 3 different positions before it notifies, so one bad position no longer sends an alert. `SKYALERT_CONFIRM` changes the time (`0`: at once).
+- Failed pushes and test notifications are logged.
+
+## v0.1.3
+- **Keep screen on** (Settings → Appearance), for a tablet used as a display.
+
+## v0.1.2
+- Asks before saving an alert that matches many aircraft right now.
+
+## v0.1.1
+- The selected aircraft shows its whole track, not just the last minutes.
+
+## v0.1.0
+- First release.

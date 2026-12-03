@@ -107,7 +107,8 @@ keyPassword=…
 Without it the release APK is built unsigned.
 
 [GitHub Actions](.github/workflows/build.yml) runs the tests and builds a release APK on every
-push; pushing a tag like `v0.2.0` publishes a release with the APK attached.
+push; pushing a tag like `v0.2.0` publishes a release with the APK attached, and that
+version's section of [CHANGELOG.md](CHANGELOG.md) as its release notes (add it before tagging).
 [A second workflow](.github/workflows/server.yml) tests the server and publishes its image to
 ghcr.io: `edge` from master, and the version plus `latest` from tags, so app and server
 share version numbers. The APK's signing key comes from these repository secrets:

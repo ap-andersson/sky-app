@@ -75,9 +75,24 @@ jobs:
           path: dist/*.apk
           retention-days: 30
 
+      # Release notes: the tag's section of CHANGELOG.md ("## v1.2.3" up to the next "## ").
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          awk -v tag="## $GITHUB_REF_NAME" '
+            $0 == tag { on = 1; next }
+            on && /^## / { exit }
+            on { print }
+          ' CHANGELOG.md > dist/notes.md
+          if [ -z "$(tr -d '[:space:]' < dist/notes.md)" ]; then
+            echo "::error::CHANGELOG.md has no section '## $GITHUB_REF_NAME'"
+            exit 1
+          fi
+
       - name: Publish release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
           files: dist/*.apk
-          generate_release_notes: true
+          body_path: dist/notes.md
+          generate_release_notes: true # adds a "Full Changelog" link below the notes
