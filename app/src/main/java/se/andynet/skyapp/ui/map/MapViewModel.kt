@@ -52,6 +52,8 @@ data class MapUiState(
     val selectedHex: String? = null,
     /** Full recent track of the selected aircraft (server trace + live points). */
     val selectedTrail: List<TrailPoint> = emptyList(),
+    /** Climbing/descending per hex, smoothed (see [TrendTracker]). */
+    val trends: Map<String, Trend> = emptyMap(),
     /** Known routes by normalized callsign (adsb.im). */
     val routes: Map<String, Route> = emptyMap(),
     /** Photo of the selected aircraft, once loaded (null: none or not yet). */
@@ -65,6 +67,8 @@ data class MapUiState(
     val notice: String? = null,
 ) {
     val selected: Aircraft? get() = selectedHex?.let { h -> aircraft.firstOrNull { it.hex == h } }
+
+    fun trendOf(a: Aircraft): Trend = trends[a.hex] ?: Trend.LEVEL
 
     fun routeOf(a: Aircraft): Route? = RouteService.normalize(a.callsign)?.let { routes[it] }
 }
@@ -113,6 +117,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     private var photoJob: Job? = null
 
     private val trails = HashMap<String, ArrayDeque<TrailPoint>>()
+    private val trendTracker = TrendTracker()
     private var traceJob: Job? = null
 
     /** Aircraft already checked against the icon table this session (each counted once). */
@@ -214,6 +219,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
         _state.update { s ->
             s.copy(
                 aircraft = visible,
+                trends = trendTracker.update(visible, now),
                 trails = trailSnapshot(keepSeconds),
                 selectedTrail = selectedTrail,
                 lastSuccessMs = System.currentTimeMillis(),

@@ -87,6 +87,8 @@ import kotlin.math.roundToInt
 fun AircraftSheet(
     aircraft: Aircraft?,
     route: Route?,
+    /** Climbing or descending, smoothed: shown as ▲/▼ by the altitude. */
+    trend: Trend,
     photo: Photo?,
     expanded: Boolean,
     onExpandedChange: (Boolean) -> Unit,
@@ -186,7 +188,7 @@ fun AircraftSheet(
                                 Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                AltitudeTile(a, Modifier.weight(1.2f))
+                                AltitudeTile(a, trend, Modifier.weight(1.2f))
                                 ValueTile("V/S", Fmt.rate(a.verticalRate), Modifier.weight(1.1f))
                                 ValueTile("Speed", Fmt.knots(a.groundSpeed), Modifier.weight(0.9f))
                             }
@@ -484,14 +486,12 @@ private fun ValueTile(label: String, value: String?, modifier: Modifier = Modifi
 
 /** Altitude with a marker in the aircraft's altitude colour: ▲/▼ when climbing/descending. */
 @Composable
-private fun AltitudeTile(a: Aircraft, modifier: Modifier = Modifier) {
+private fun AltitudeTile(a: Aircraft, trend: Trend, modifier: Modifier = Modifier) {
     val color = Color(android.graphics.Color.parseColor(AltitudeColors.hex(a.altitude, a.onGround)))
-    val vr = a.verticalRate ?: 0
-    val marker = when {
-        a.onGround -> "●"
-        vr >= 200 -> "▲"
-        vr <= -200 -> "▼"
-        else -> "●"
+    val marker = when (trend) {
+        Trend.CLIMB -> "▲"
+        Trend.DESCEND -> "▼"
+        Trend.LEVEL -> "●"
     }
     Tile(modifier) {
         Text("BARO ALT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

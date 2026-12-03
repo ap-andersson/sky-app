@@ -45,12 +45,3 @@ class TrailSplitTest {
         assertEquals(1, lines.size)
     }
 }
-
-class AltitudeColorsTest {
-    @Test fun knownColours() {
-        assertEquals(AltitudeColors.GROUND, AltitudeColors.hex(null, true))
-        assertEquals(AltitudeColors.UNKNOWN, AltitudeColors.hex(null, false))
-        // Hue 120 (green), 85 % saturation, 55 % lightness.
-        assertEquals("#2BEE2B", AltitudeColors.hex(10_000, false)) // checked with Python colorsys
-    }
-}

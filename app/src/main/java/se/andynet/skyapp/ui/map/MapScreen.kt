@@ -89,6 +89,8 @@ fun MapScreen(
     onShowHistory: (String) -> Unit = {},
     /** "Alert me" in the aircraft sheet. */
     onCreateAlert: (Aircraft) -> Unit = {},
+    /** Back while a History track is shown (the banner's ✕ just closes it). */
+    onHistoryBack: () -> Unit = vm::clearHistory,
     /**
      * False while another tab or Settings covers the map. The map stays alive
      * (no reload) but stops polling and rendering, and hides its overlays and Back handling.
@@ -280,7 +282,7 @@ fun MapScreen(
         val m = map ?: return@LaunchedEffect
         vm.focus.collect { hex ->
             val a = vm.state.value.aircraft.firstOrNull { it.hex == hex } ?: return@collect
-            val zoom = maxOf(m.cameraPosition.zoom, 9.0)
+            val zoom = maxOf(m.cameraPosition.zoom, FOCUS_MIN_ZOOM)
             m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(a.lat!!, a.lon!!), zoom), 600)
         }
     }
@@ -351,7 +353,7 @@ fun MapScreen(
         }
 
         if (active) state.historyTrack?.let { h ->
-            BackHandler { vm.clearHistory() }
+            BackHandler(onBack = onHistoryBack)
             HistoryBanner(
                 h, onClose = vm::clearHistory,
                 modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
@@ -371,6 +373,7 @@ fun MapScreen(
         AircraftSheet(
             aircraft = selected,
             route = selected?.let { state.routeOf(it) },
+            trend = selected?.let { state.trendOf(it) } ?: Trend.LEVEL,
             photo = state.selectedPhoto,
             expanded = expanded,
             onExpandedChange = { expanded = it },
@@ -589,7 +592,7 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
             addNumberProperty("size", cls.scale)
             addStringProperty("color", if (match) AltitudeColors.hex(a.altitude, a.onGround) else DIM_COLOR)
             addNumberProperty("opacity", if (match) 1f else DIM_OPACITY)
-            addStringProperty("label", if (match) Fmt.label(a, se.labelFields, st.routeOf(a)) else "")
+            addStringProperty("label", if (match) Fmt.label(a, se.labelFields, st.routeOf(a), st.trendOf(a)) else "")
             addBooleanProperty("selected", a.hex == st.selectedHex)
         }
     }
@@ -622,3 +625,6 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
 
 /** How long the camera takes to glide to a followed plane's new position (it moves once a second). */
 private const val FOLLOW_EASE_MS = 900
+
+/** Jumping to an aircraft (a notification, search) zooms in to at least this, keeping the area around it in view. */
+private const val FOCUS_MIN_ZOOM = 7.5

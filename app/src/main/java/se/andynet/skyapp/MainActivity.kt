@@ -58,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -194,6 +195,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     }
 
     val mapActive = tab == Tab.MAP && !showSettings
+    val tabStates = rememberSaveableStateHolder()
 
     Box(Modifier.fillMaxSize()) {
         // The map is always here, so coming back to it is instant: no reload, and
@@ -204,31 +206,36 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
             navBar = navBar,
             onShowHistory = { hex -> historyVm.openAircraft(hex); tab = Tab.HISTORY },
             onCreateAlert = { a -> alertsVm.newFor(a) },
+            onHistoryBack = { mapVm.clearHistory(); tab = Tab.HISTORY },
             keepPolling = alertEditing != null,
             active = mapActive,
         )
 
         if (tab != Tab.MAP) {
             CoverScreen {
-                when (tab) {
-                    Tab.HISTORY -> HistoryScreen(
-                        historyVm,
-                        onShowTrack = { track -> mapVm.showHistory(track); tab = Tab.MAP },
-                        bottomPadding = barSpace,
-                    )
-                    Tab.ALERTS -> AlertsScreen(alertsVm, bottomPadding = barSpace, onShowOnMap = { hex ->
-                        tab = Tab.MAP; mapVm.focusWhenSeen(hex)
-                    })
-                    else -> Scaffold(
-                        topBar = { TopAppBar(title = { Text(tab.label) }) },
-                        contentWindowInsets = WindowInsets.statusBars,
-                    ) { padding ->
-                        RadioScreen(
-                            radioVm, nowPlaying,
-                            onTogglePlayPause = { app.player.togglePlayPause() },
-                            modifier = Modifier.padding(padding),
+                // Keeps each tab's scroll position and typed text while it's hidden, so Back
+                // from a History track returns to the same list.
+                tabStates.SaveableStateProvider(tab.name) {
+                    when (tab) {
+                        Tab.HISTORY -> HistoryScreen(
+                            historyVm,
+                            onShowTrack = { track -> mapVm.showHistory(track); tab = Tab.MAP },
                             bottomPadding = barSpace,
                         )
+                        Tab.ALERTS -> AlertsScreen(alertsVm, bottomPadding = barSpace, onShowOnMap = { hex ->
+                            tab = Tab.MAP; mapVm.focusWhenSeen(hex)
+                        })
+                        else -> Scaffold(
+                            topBar = { TopAppBar(title = { Text(tab.label) }) },
+                            contentWindowInsets = WindowInsets.statusBars,
+                        ) { padding ->
+                            RadioScreen(
+                                radioVm, nowPlaying,
+                                onTogglePlayPause = { app.player.togglePlayPause() },
+                                modifier = Modifier.padding(padding),
+                                bottomPadding = barSpace,
+                            )
+                        }
                     }
                 }
             }
