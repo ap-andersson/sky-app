@@ -97,20 +97,21 @@ object Fmt {
         if (ft >= TRANSITION_ALTITUDE_FT) "FL" + (ft / 100).toString().padStart(3, '0') else "${ft}ft"
 
     private fun trendArrow(t: Trend) = when (t) {
-        Trend.CLIMB -> "↑"
-        Trend.DESCEND -> "↓"
+        // ▲/▼: the map font (Noto Sans from OpenFreeMap) has these, but not ↑/↓ or "−".
+        Trend.CLIMB -> "▲"
+        Trend.DESCEND -> "▼"
         Trend.LEVEL -> ""
     }
 
-    /** "+1200fpm" / "−800fpm", to the nearest 100. */
+    /** "+1200fpm" / "-800fpm", to the nearest 100 (ASCII minus: the map font has no "−"). */
     fun labelRate(fpm: Int): String {
         val r = (abs(fpm) + 50) / 100 * 100
-        return (if (fpm > 0) "+" else "−") + r + "fpm"
+        return (if (fpm > 0) "+" else "-") + r + "fpm"
     }
 
     /**
      * Map label: identity on the first line, the route on its own line, numbers last. The
-     * altitude gets ↑/↓ while [trend] says climbing/descending.
+     * altitude gets ▲/▼ while [trend] says climbing/descending.
      */
     fun label(a: Aircraft, fields: Set<LabelField>, route: Route? = null, trend: Trend = Trend.LEVEL): String {
         if (fields.isEmpty()) return ""

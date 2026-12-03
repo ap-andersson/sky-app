@@ -5,7 +5,7 @@ import se.andynet.skyapp.data.adsb.Aircraft
 enum class Trend { LEVEL, CLIMB, DESCEND }
 
 /**
- * Whether each aircraft is climbing or descending, for the ↑/↓ after its altitude. Slow on
+ * Whether each aircraft is climbing or descending, for the ▲/▼ after its altitude. Slow on
  * purpose, so small corrections in level flight don't make the arrow come and go:
  *
  * - It takes a vertical rate of [enterFpm] to count as climbing or descending, and the rate has

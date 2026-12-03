@@ -17,6 +17,6 @@ class AltitudeColorsTest {
 
     @Test fun rateLabel() {
         assertEquals("+1200fpm", Fmt.labelRate(1216))
-        assertEquals("−800fpm", Fmt.labelRate(-832))
+        assertEquals("-800fpm", Fmt.labelRate(-832))
     }
 }
