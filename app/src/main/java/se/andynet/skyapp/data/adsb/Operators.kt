@@ -14,10 +14,9 @@ data class Operator(val name: String, val country: String?, val radioCallsign: S
 /**
  * Airline names by ICAO designator (the first three letters of an airline callsign). tar1090
  * serves the list as `db-<version>/operators.js` (~6 000 entries, GPL-2.0-or-later). The folder
- * carries the database version (for browser caching), so it's worked out first: from
- * `version.json`, which tar1090's installer writes for this kind of use, or else from the
- * `databaseFolder` line in index.html. The list is kept on disk per folder, so it's downloaded
- * again only when tar1090's database changes.
+ * carries the database version (for browser caching), so it's read first from `version.json`,
+ * which tar1090's installer writes for this kind of use. The list is kept on disk per folder,
+ * so it's downloaded again only when tar1090's database changes.
  */
 class Operators(private val dir: File) {
 
@@ -25,9 +24,8 @@ class Operators(private val dir: File) {
     suspend fun load(baseUrl: String): Map<String, Operator> = withContext(Dispatchers.IO) {
         val base = baseUrl.trimEnd('/')
         val cacheDir = File(dir, "operators").apply { mkdirs() }
-        val folder = runCatching { Http.getTextOrNull("$base/version.json")?.let(::folderFromVersion) }.getOrNull()
-            ?: runCatching { databaseFolder(Http.getText("$base/")) }
-                .onFailure { Log.w(TAG, "tar1090 database folder", it) }.getOrNull()
+        val folder = runCatching { Http.getTextOrNull("$base/version.json")?.let(::folderFromVersion) }
+            .onFailure { Log.w(TAG, "tar1090 version.json", it) }.getOrNull()
         if (folder == null) {
             // Offline or not a tar1090: the newest saved list, if any.
             return@withContext cacheDir.listFiles()?.maxByOrNull { it.lastModified() }?.let(::readCache).orEmpty()
@@ -52,16 +50,12 @@ class Operators(private val dir: File) {
 
     companion object {
         private const val TAG = "Operators"
-        private val FOLDER = Regex("""databaseFolder\s*=\s*["']([^"'/]+)["']""")
 
         /** `db-<databaseVersion>` from tar1090's version.json (`{"databaseVersion": "3.14.1727", …}`). */
         fun folderFromVersion(json: String): String? = runCatching {
             Http.json.parseToJsonElement(json).jsonObject.str("databaseVersion")
         }.getOrNull()?.takeIf { v -> v.isNotBlank() && v.all { it.isLetterOrDigit() || it == '.' || it == '-' || it == '_' } }
             ?.let { "db-$it" }
-
-        /** tar1090's database folder from its index.html (`let databaseFolder = "db-…"`). */
-        fun databaseFolder(indexHtml: String): String? = FOLDER.find(indexHtml)?.groupValues?.get(1)
 
         /** operators.js: `{"SAS": {"n": "Scandinavian Airlines System", "c": "Sweden", "r": "SCANDINAVIAN"}, …}`. */
         fun parse(text: String): Map<String, Operator> =

@@ -28,8 +28,6 @@ class OperatorsTest {
     }
 
     @Test fun findsTheDatabaseFolder() {
-        assertEquals("db-3.14.1727", Operators.databaseFolder("""<script>let databaseFolder = "db-3.14.1727";</script>"""))
-        assertNull(Operators.databaseFolder("<html></html>"))
         assertEquals("db-3.14.1727", Operators.folderFromVersion("""{ "tar1090Version": "3.14.1825_dirty", "databaseVersion": "3.14.1727" }"""))
         assertNull(Operators.folderFromVersion("""{"databaseVersion": "../x"}"""))
         assertNull(Operators.folderFromVersion("not json"))
