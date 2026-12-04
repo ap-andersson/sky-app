@@ -1,6 +1,7 @@
 package se.andynet.skyapp.push
 
 import android.util.Log
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.unifiedpush.android.connector.FailedReason
 import org.unifiedpush.android.connector.PushService
@@ -29,7 +30,9 @@ class PushServiceImpl : PushService() {
         val p = runCatching {
             Http.json.decodeFromString(PushPayload.serializer(), message.content.decodeToString())
         }.getOrElse { Log.w(TAG, "bad push payload", it); return }
-        app.scope.launch { AlertNotifications.show(app, p) }
+        // The saved settings (map style, tar1090 address), read fresh: the push may have
+        // started the app's process, before app.current has loaded them.
+        app.scope.launch { AlertNotifications.show(app, app.settings.settings.first(), p) }
     }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {

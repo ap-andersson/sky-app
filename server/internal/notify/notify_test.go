@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,17 @@ func TestFormat(t *testing.T) {
 	want := "LOCKHEED C-130 Hercules (C130)\n84-0001\n3500 ft · 250 kt · EMERGENCY GENERAL · mlat"
 	if m.Title != "SVF881 (Military)" || m.Message != want || m.Priority != 4 || m.Hex != "4ab123" {
 		t.Errorf("got %+v\nmessage:\n%s", m, m.Message)
+	}
+	if p := m.Pos; p == nil || p.Lat != 58.5 || p.Lon != 15.6 || p.Alt == nil || *p.Alt != 3500 || p.Ground {
+		t.Errorf("position: %+v", m.Pos)
+	}
+	b, _ := json.Marshal(PayloadOf(m, time.Unix(0, 0)).Pos)
+	if string(b) != `{"lat":58.5,"lon":15.6,"alt":3500}` {
+		t.Errorf("payload pos: %s", b)
+	}
+	a.Lat = nil
+	if m := Format(engine.Event{Rule: r, Aircraft: a, Ctx: ctx}); m.Pos != nil {
+		t.Errorf("no position should give no Pos, got %+v", m.Pos)
 	}
 }
 

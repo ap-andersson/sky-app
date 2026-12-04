@@ -56,7 +56,17 @@ func Format(ev engine.Event) Message {
 		lines = append(lines, strings.Join(info, " · "))
 	}
 
+	var pos *Position
+	if a.Lat != nil && a.Lon != nil {
+		pos = &Position{Lat: *a.Lat, Lon: *a.Lon, Track: a.Track, Ground: a.OnGround}
+		if a.AltBaro != nil && !a.OnGround {
+			ft := int(*a.AltBaro)
+			pos.Alt = &ft
+		}
+	}
+
 	return Message{
+		Pos:      pos,
 		Title:    title,
 		Message:  strings.Join(lines, "\n"),
 		Priority: r.Priority,

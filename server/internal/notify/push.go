@@ -48,6 +48,8 @@ type Payload struct {
 	Priority int    `json:"prio,omitempty"` // 2 low, 3 default, 4 high
 	State    string `json:"state,omitempty"`
 	At       int64  `json:"at"` // unix seconds
+	// Where the aircraft is (alert and update), for the map in the expanded notification.
+	Pos *Position `json:"pos,omitempty"`
 }
 
 // PayloadOf turns a message into the app's payload.
@@ -66,7 +68,7 @@ func PayloadOf(m Message, now time.Time) Payload {
 		id = fmt.Sprintf("sa-%d", now.UnixNano())
 	}
 	return Payload{V: 1, Kind: kind, ID: id, Rule: m.RuleID, Hex: m.Hex, Type: m.Type, Title: m.Title, Body: m.Message,
-		Priority: m.Priority, State: m.State, At: now.Unix()}
+		Priority: m.Priority, State: m.State, At: now.Unix(), Pos: m.Pos}
 }
 
 // recordSize keeps the encrypted body under ntfy's default 4096-byte message limit.

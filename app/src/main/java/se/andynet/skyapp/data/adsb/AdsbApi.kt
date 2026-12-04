@@ -115,6 +115,12 @@ class AdsbApi(private val baseUrl: () -> String) {
         older.filter { it.t < start } + recent
     }
 
+    /** Only `trace_recent` (the last few minutes): small, for the map in a notification. */
+    suspend fun latestTrace(hex: String): List<TrailPoint> {
+        val h = hex.lowercase()
+        return parseTrace(Http.getText("${baseUrl()}/data/traces/${h.takeLast(2)}/trace_recent_$h.json"))
+    }
+
     /**
      * A whole UTC day's trace of one aircraft from readsb's globe_history on our own server
      * (receiver.json `haveReplay`). Null if the receiver never heard it that day.

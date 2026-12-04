@@ -10,12 +10,15 @@ import android.graphics.BitmapFactory
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import okhttp3.Request
 import se.andynet.skyapp.MainActivity
 import se.andynet.skyapp.R
+import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.data.Http
 import se.andynet.skyapp.data.photos.Planespotters
 import se.andynet.skyapp.ui.map.AircraftIcons
@@ -37,6 +40,18 @@ data class PushPayload(
     val state: String? = null,
     val at: Long = 0,
     val type: String? = null,
+    /** Where the aircraft is (alert and update), for the map in the expanded notification. */
+    val pos: PushPos? = null,
+)
+
+/** The aircraft's position in a push. [alt] is in feet, null on the ground or unknown. */
+@Serializable
+data class PushPos(
+    val lat: Double,
+    val lon: Double,
+    val track: Double? = null,
+    val alt: Int? = null,
+    val ground: Boolean = false,
 )
 
 /**
@@ -66,16 +81,37 @@ object AlertNotifications {
         ))
     }
 
-    suspend fun show(context: Context, p: PushPayload) {
+    suspend fun show(context: Context, settings: AppSettings, p: PushPayload) = coroutineScope {
         val nm = NotificationManagerCompat.from(context)
         val tag = p.id.ifEmpty { "sa-${p.at}" }
         if (p.kind == "delete") {
             nm.cancel(tag, 0)
-            return
+            return@coroutineScope
         }
         // An update only refreshes a notification that's still showing: once it has been
         // swiped away or tapped, new numbers for the same visit mustn't bring it back.
-        if (p.kind == "update" && !isShowing(context, tag)) return
+        if (p.kind == "update" && !isShowing(context, tag)) return@coroutineScope
+        val live = p.kind == "alert" || p.kind == "update"
+        val photo = async { if (live) p.hex?.let { photo(it) } else null }
+        val map = async { if (live) p.pos?.let { NotificationMap.render(context, settings, it, p.type, p.hex) } else null }
+        fun post(n: android.app.Notification) = try {
+            nm.notify(tag, 0, n)
+        } catch (_: SecurityException) {
+            // Notifications not allowed: the Alerts screen shows that and asks again.
+        }
+        if (p.kind == "update") {
+            // Silent anyway: wait for the map so it's posted once, not without and then with it.
+            post(build(context, p, tag, photo.await(), map.await()))
+        } else {
+            // A new alert shows at once; the map is added when it's ready (silently, as
+            // setOnlyAlertOnce), unless the notification is gone by then.
+            post(build(context, p, tag, photo.await(), null))
+            val m = map.await() ?: return@coroutineScope
+            if (isShowing(context, tag)) post(build(context, p, tag, photo.await(), m))
+        }
+    }
+
+    private fun build(context: Context, p: PushPayload, tag: String, photo: Bitmap?, map: Bitmap?): android.app.Notification {
         val channel = when {
             p.prio >= 4 -> CH_HIGH
             p.prio <= 2 -> CH_LOW
@@ -87,11 +123,20 @@ object AlertNotifications {
         }
         val pi = PendingIntent.getActivity(context, tag.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val icon = p.hex?.let { AircraftIcons.classify(p.type, null).cls.drawable } ?: R.drawable.ac_jet_narrow
+        val style = if (map != null) {
+            // Expanded: the map, with the text on one line above it (the photo makes room).
+            NotificationCompat.BigPictureStyle()
+                .bigPicture(map)
+                .bigLargeIcon(null as Bitmap?)
+                .setSummaryText(p.body.lines().filter { it.isNotBlank() }.joinToString(" · "))
+        } else {
+            NotificationCompat.BigTextStyle().bigText(p.body)
+        }
         val b = NotificationCompat.Builder(context, channel)
             .setSmallIcon(icon)
             .setContentTitle(p.title)
             .setContentText(p.body.lineSequence().firstOrNull())
-            .setStyle(NotificationCompat.BigTextStyle().bigText(p.body))
+            .setStyle(style)
             .setContentIntent(pi)
             .setAutoCancel(true)
             .setGroup(GROUP)
@@ -100,13 +145,9 @@ object AlertNotifications {
             .setOnlyAlertOnce(true)
             .setSilent(p.kind == "update")
         if (p.at > 0) b.setWhen(p.at * 1000).setShowWhen(true)
-        if (p.kind == "alert" || p.kind == "update") p.hex?.let { hex -> photo(hex)?.let { b.setLargeIcon(it) } }
+        photo?.let { b.setLargeIcon(it) }
         if (p.state == "gone" || p.state == "unmatched") b.setColorized(false)
-        try {
-            nm.notify(tag, 0, b.build())
-        } catch (_: SecurityException) {
-            // Notifications not allowed: the Alerts screen shows that and asks again.
-        }
+        return b.build()
     }
 
     private fun isShowing(context: Context, tag: String): Boolean =

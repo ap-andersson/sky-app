@@ -16,8 +16,20 @@ type Message struct {
 	RuleID string
 	State  string // live or gone
 
+	// Where the aircraft is, for the map in the app's notification. Pos is nil without a position.
+	Pos *Position
+
 	AlertIDs []int64 // history rows this message delivers
 	Summary  bool    // a rate-limit summary of held-back alerts
 	Delete   bool    // delete notification SequenceID instead of showing one
 	Update   bool    // replaces an earlier notification (logged at debug level)
+}
+
+// Position is the aircraft's position when the message was made.
+type Position struct {
+	Lat    float64  `json:"lat"`
+	Lon    float64  `json:"lon"`
+	Track  *float64 `json:"track,omitempty"` // degrees
+	Alt    *int     `json:"alt,omitempty"`   // feet (barometric); nil on the ground or unknown
+	Ground bool     `json:"ground,omitempty"`
 }
