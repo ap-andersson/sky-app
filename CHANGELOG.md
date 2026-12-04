@@ -2,6 +2,16 @@
 
 Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
 
+## v0.1.5
+
+### App
+- **Airline names** in the aircraft sheet: the airline under the callsign (e.g. "Scandinavian Airlines System"), and its radio callsign and country in the details. The list comes from your tar1090 (its `operators.js`, the same one tar1090 uses), is kept on the phone, and is downloaded again only when tar1090's database is updated.
+- More aircraft types get their own icon: the P-8 Poseidon and E-7 Wedgetail, and piston twins such as the Partenavia P68, Beech 95 and Cessna 310–421.
+- Settings → Unrecognised aircraft types leaves out types the app has learned since they were listed.
+
+### Server (sky-alert)
+- No changes.
+
 ## v0.1.4
 
 ### App
