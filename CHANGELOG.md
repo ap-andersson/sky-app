@@ -2,6 +2,15 @@
 
 Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
 
+## v0.1.6
+
+### App
+- **A map in alert notifications**: expand an alert to see where the aircraft is, with its last minutes of track and the plane in its altitude colour, in your map style. The alert itself still shows at once; the map is added a few seconds later, silently, and is redrawn with each update.
+- Opening an aircraft from a notification or the search zooms out further, so you see more of the region around it.
+
+### Server (sky-alert)
+- Alert and update pushes include the aircraft's position, track and altitude, for the map. Older app versions ignore them.
+
 ## v0.1.5
 
 ### App
