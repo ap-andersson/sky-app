@@ -133,7 +133,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     var showSettings by rememberSaveable { mutableStateOf(false) }
 
     val app = LocalContext.current.applicationContext as SkyApp
-    val mapVm: MapViewModel = viewModel { MapViewModel(app.settings) }
+    val mapVm: MapViewModel = viewModel { MapViewModel(app.settings, app.filesDir) }
     val radioVm: RadioViewModel = viewModel { RadioViewModel(app.settings, app.player) }
     val historyVm: HistoryViewModel = viewModel { HistoryViewModel(app.settings) }
     val alertsVm: AlertsViewModel = viewModel { AlertsViewModel(app) }

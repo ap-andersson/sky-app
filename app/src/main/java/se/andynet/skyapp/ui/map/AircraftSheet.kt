@@ -67,6 +67,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
 import se.andynet.skyapp.data.adsb.Aircraft
 import se.andynet.skyapp.data.adsb.IcaoCountry
+import se.andynet.skyapp.data.adsb.Operator
 import se.andynet.skyapp.data.adsb.num
 import se.andynet.skyapp.data.adsb.str
 import se.andynet.skyapp.data.photos.Photo
@@ -87,6 +88,8 @@ import kotlin.math.roundToInt
 fun AircraftSheet(
     aircraft: Aircraft?,
     route: Route?,
+    /** The airline flying it, by its callsign (tar1090's operators.js). */
+    operator: Operator?,
     /** Climbing or descending, smoothed: shown as ▲/▼ by the altitude. */
     trend: Trend,
     photo: Photo?,
@@ -183,7 +186,7 @@ fun AircraftSheet(
                                     .size(width = 36.dp, height = 4.dp)
                                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape)
                             )
-                            SheetHeader(a, route, photo, thumbAlpha = 1f - progress, following = following, onFollowChange = onFollowChange)
+                            SheetHeader(a, route, operator, photo, thumbAlpha = 1f - progress, following = following, onFollowChange = onFollowChange)
                             Row(
                                 Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -203,7 +206,7 @@ fun AircraftSheet(
                             .padding(bottom = with(density) { navInset.toDp() } + 16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        SheetBody(a, route, photo, onShowHistory = { onShowHistory(a.hex) }, onCreateAlert = { onCreateAlert(a) })
+                        SheetBody(a, route, operator, photo, onShowHistory = { onShowHistory(a.hex) }, onCreateAlert = { onCreateAlert(a) })
                     }
                 }
             }
@@ -213,7 +216,7 @@ fun AircraftSheet(
 
 @Composable
 private fun SheetHeader(
-    a: Aircraft, route: Route?, photo: Photo?, thumbAlpha: Float,
+    a: Aircraft, route: Route?, operator: Operator?, photo: Photo?, thumbAlpha: Float,
     following: Boolean, onFollowChange: (Boolean) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -225,6 +228,9 @@ private fun SheetHeader(
                     fontWeight = FontWeight.Bold,
                 )
                 if (following) FollowingMark(onStop = { onFollowChange(false) }, Modifier.padding(start = 6.dp))
+            }
+            operator?.let {
+                Text(it.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             (a.description ?: a.typeCode)?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -262,7 +268,7 @@ private fun FollowingMark(onStop: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SheetBody(a: Aircraft, route: Route?, photo: Photo?, onShowHistory: () -> Unit, onCreateAlert: () -> Unit) {
+private fun SheetBody(a: Aircraft, route: Route?, operator: Operator?, photo: Photo?, onShowHistory: () -> Unit, onCreateAlert: () -> Unit) {
     val r = a.raw
     fun n(k: String) = r.num(k)
     fun s(k: String) = r.str(k)
@@ -275,6 +281,9 @@ private fun SheetBody(a: Aircraft, route: Route?, photo: Photo?, onShowHistory: 
         listOf(
             "Model" to (a.description ?: a.typeCode),
             "Country" to IcaoCountry.of(a.hex),
+            "Airline" to operator?.name,
+            "Radio callsign" to operator?.radioCallsign,
+            "Airline country" to operator?.country,
             "Registration" to a.registration,
             "Type" to a.typeCode,
             "Squawk" to a.squawk,

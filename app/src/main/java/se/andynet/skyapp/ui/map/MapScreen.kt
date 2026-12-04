@@ -373,6 +373,7 @@ fun MapScreen(
         AircraftSheet(
             aircraft = selected,
             route = selected?.let { state.routeOf(it) },
+            operator = selected?.let { state.operatorOf(it) },
             trend = selected?.let { state.trendOf(it) } ?: Trend.LEVEL,
             photo = state.selectedPhoto,
             expanded = expanded,

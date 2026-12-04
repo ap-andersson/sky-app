@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.combine
 import se.andynet.skyapp.data.SettingsRepository
 import se.andynet.skyapp.data.adsb.AdsbApi
 import se.andynet.skyapp.data.adsb.Aircraft
+import se.andynet.skyapp.data.adsb.Operator
+import se.andynet.skyapp.data.adsb.Operators
 import se.andynet.skyapp.data.adsb.Receiver
 import se.andynet.skyapp.data.adsb.TrailPoint
 
@@ -54,6 +56,8 @@ data class MapUiState(
     val selectedTrail: List<TrailPoint> = emptyList(),
     /** Climbing/descending per hex, smoothed (see [TrendTracker]). */
     val trends: Map<String, Trend> = emptyMap(),
+    /** Airlines by ICAO designator, from tar1090 (empty until loaded, or if it has none). */
+    val operators: Map<String, Operator> = emptyMap(),
     /** Known routes by normalized callsign (adsb.im). */
     val routes: Map<String, Route> = emptyMap(),
     /** Photo of the selected aircraft, once loaded (null: none or not yet). */
@@ -70,10 +74,12 @@ data class MapUiState(
 
     fun trendOf(a: Aircraft): Trend = trends[a.hex] ?: Trend.LEVEL
 
+    fun operatorOf(a: Aircraft): Operator? = Operators.lookup(operators, a.callsign, a.registration, a.category)
+
     fun routeOf(a: Aircraft): Route? = RouteService.normalize(a.callsign)?.let { routes[it] }
 }
 
-class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
+class MapViewModel(private val settingsRepo: SettingsRepository, filesDir: java.io.File) : ViewModel() {
 
     val settings: StateFlow<AppSettings> =
         settingsRepo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
@@ -113,6 +119,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
 
     private val history = ChunkHistory { settings.value.adsbUrl }
     private val routeService = RouteService()
+    private val operators = Operators(filesDir)
     private val planespotters = Planespotters()
     private var photoJob: Job? = null
 
@@ -136,6 +143,13 @@ class MapViewModel(private val settingsRepo: SettingsRepository) : ViewModel() {
     init {
         viewModelScope.launch { _filter.value = settingsRepo.mapFilter.first() }
         viewModelScope.launch { routeService.routes.collect { r -> _state.update { it.copy(routes = r) } } }
+        // The airline list, again whenever the tar1090 address changes.
+        viewModelScope.launch {
+            settings.map { it.adsbUrl }.distinctUntilChanged().collect { url ->
+                val ops = operators.load(url)
+                _state.update { it.copy(operators = ops) }
+            }
+        }
         // A longer trail setting needs older history than we have.
         viewModelScope.launch {
             settings.map { it.trailSeconds }.distinctUntilChanged().collect { secs ->
