@@ -39,7 +39,7 @@ object NotificationMap {
     private const val TAG = "NotificationMap"
     private const val WIDTH = 400 // dp; 2:1, as Android shows big pictures
     private const val HEIGHT = 200
-    private const val ZOOM = 8.0
+    private const val ZOOM = 6.0
     private const val TRAIL_S = 10 * 60
     private const val GAP_S = 60 // no line over a longer gap in the track
 
