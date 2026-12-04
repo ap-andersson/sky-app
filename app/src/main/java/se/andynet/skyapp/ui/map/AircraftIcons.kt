@@ -63,7 +63,8 @@ object AircraftIcons {
         codes(IconClass.JET_NARROW,
             "A318", "A319", "A320", "A321", "A19N", "A20N", "A21N", "BCS1", "BCS3",
             "B731", "B732", "B733", "B734", "B735", "B736", "B737", "B738", "B739",
-            "B37M", "B38M", "B39M", "B3XM", "B752", "B753", "C919", "T204", "MC23"),
+            "B37M", "B38M", "B39M", "B3XM", "B752", "B753", "C919", "T204", "MC23",
+            "P8", "E737"), // P-8 Poseidon and E-7 Wedgetail: 737 airframes
         // Wide-body twin (and three-engine) jets
         codes(IconClass.JET_WIDE,
             "A306", "A30B", "A310", "A332", "A333", "A337", "A338", "A339", "A359", "A35K", "A3ST",
@@ -107,6 +108,8 @@ object AircraftIcons {
             "BE33", "BE35", "BE36", "BE55", "BE58", "BE76", "M20P", "M20T", "AA5", "TOBA", "TB20",
             "RALL", "J3", "CUB", "AT3", "EV97", "SIRA", "WT9", "TECN", "P208", "G115", "S22T",
             "RV4", "RV6", "RV7", "RV8", "RV9", "RV10", "RV12", "RV14", "C42", "SVNH", "PIVI",
+            // Piston twins (drawn like light aircraft)
+            "P68", "BE95", "C310", "C320", "C340", "C402", "C404", "C414", "C421", "PA23", "PA30", "PA60",
             // Single-engine turboprop trainers (small, one propeller: drawn like light aircraft)
             "G12T", "PC7", "PC9", "PC21", "TEX2", "T6", "TUCA", "T27"),
         // Helicopters

@@ -1,5 +1,8 @@
 package se.andynet.skyapp.ui.settings
 
+import se.andynet.skyapp.ui.map.AircraftIcons
+import se.andynet.skyapp.ui.map.IconSource
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.ListItem
@@ -295,7 +298,11 @@ private fun formatTrail(secs: Int): String = when {
 private fun UnknownTypesRow(repo: SettingsRepository) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val unknown by repo.unknownTypes.collectAsStateWithLifecycle(initialValue = emptyList())
+    // Types the table has learned since they were saved drop out of the list.
+    val saved by repo.unknownTypes.collectAsStateWithLifecycle(initialValue = emptyList())
+    val unknown = remember(saved) {
+        saved.filter { AircraftIcons.classify(it.type, it.category).source != IconSource.TABLE }
+    }
     var open by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = unknown.isNotEmpty()) { open = true }
