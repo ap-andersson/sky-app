@@ -628,4 +628,4 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
 private const val FOLLOW_EASE_MS = 900
 
 /** Jumping to an aircraft (a notification, search) zooms in to at least this, keeping the area around it in view. */
-private const val FOCUS_MIN_ZOOM = 6.5
+private const val FOCUS_MIN_ZOOM = 6.0
