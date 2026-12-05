@@ -177,7 +177,7 @@ private fun AboutSettings() {
             "Aviation layers: openAIP.net (CC BY-NC 4.0)\n" +
             "Routes: adsb.im\n" +
             "Photos: planespotters.net (credited on each photo)\n" +
-            "Icons: Lucide",
+            "Icons, including the app icon: Lucide (ISC)",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
