@@ -230,8 +230,8 @@ fun MapScreen(
         val margin = with(density) { 8.dp.roundToPx() }
         val bottom = with(density) { bottomInset.roundToPx() }
         m.uiSettings.setAttributionMargins(margin, 0, 0, bottom)
-        // Under the layers button (44 dp + its 12 dp margin).
-        m.uiSettings.setCompassMargins(0, topInsetPx + with(density) { 64.dp.roundToPx() }, with(density) { 12.dp.roundToPx() }, 0)
+        // Under the layers and filters buttons (two 44 dp buttons, 12 dp margin, 8 dp between).
+        m.uiSettings.setCompassMargins(0, topInsetPx + with(density) { 116.dp.roundToPx() }, with(density) { 12.dp.roundToPx() }, 0)
     }
 
     // Fit a history track into view, clear of the banner and the floating UI.
@@ -361,11 +361,19 @@ fun MapScreen(
 
         if (!active) return@Box
 
-        if (state.historyTrack == null) MapRoundButton(
-            icon = AppIcons.Layers, description = "Map layers", on = settings.aip.enabled,
-            onClick = { vm.setLayersOpen(true) },
-            modifier = Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
-        )
+        if (state.historyTrack == null) Column(
+            Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MapRoundButton(
+                icon = AppIcons.Layers, description = "Map layers", on = settings.aip.enabled,
+                onClick = { vm.setLayersOpen(true) },
+            )
+            MapRoundButton(
+                icon = AppIcons.Funnel, description = "Filters", on = activeFilter.isActive,
+                onClick = { vm.setFiltersOpen(true) },
+            )
+        }
 
         navBar()
 

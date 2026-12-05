@@ -2,6 +2,16 @@
 
 Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
 
+## v0.1.8
+
+### App
+- **New app icon**: the control tower in the colours of the app's dark theme, with a soft blue glow. With themed icons on, it shows as a plain tower. Based on Lucide's `tower-control` (ISC).
+- **Map is in the middle of the bar**: Radio, Alerts, Map, History, Settings.
+- **Filters moved to the map**: a round button under the layers button, blue when a filter is on. The filter pill at the bottom still opens them too.
+
+### Server (sky-alert)
+- No changes.
+
 ## v0.1.7
 
 ### App

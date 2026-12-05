@@ -4,10 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.foundation.layout.Row
@@ -51,8 +48,7 @@ object FloatingNavBarDefaults {
         WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + BottomMargin + Height + ContentGap
 }
 
-/** [dot]: a small accent dot on the icon (e.g. a filter is on). */
-data class NavItem(val label: String, @DrawableRes val icon: Int, val dot: Boolean = false)
+data class NavItem(val label: String, @DrawableRes val icon: Int)
 
 /** A rounded bar floating above the content, sized to its items and centred by the caller. */
 @Composable
@@ -62,7 +58,7 @@ fun FloatingNavBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Items share the screen width (minus side margins) up to their full width, so six fit on
+    // Items share the screen width (minus side margins) up to their full width, so they fit on
     // a phone and a tablet gets roomier buttons.
     val density = LocalDensity.current
     val screenW = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
@@ -94,17 +90,7 @@ fun FloatingNavBar(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Box {
-                        Icon(painterResource(item.icon), contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
-                        if (item.dot) Box(
-                            Modifier
-                                .align(Alignment.TopEnd)
-                                .offset(x = 3.dp, y = (-1).dp)
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary),
-                        )
-                    }
+                    Icon(painterResource(item.icon), contentDescription = null, tint = fg, modifier = Modifier.size(22.dp))
                     Text(item.label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
                 }
             }

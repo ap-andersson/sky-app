@@ -81,11 +81,10 @@ enum class Tab(val label: String) {
 
 /** The nav bar's buttons. Filters opens a sheet over the map, Settings a screen. */
 private enum class BarItem(val label: String, @DrawableRes val icon: Int, val tab: Tab?) {
-    MAP("Map", AppIcons.Map, Tab.MAP),
-    FILTERS("Filters", AppIcons.Funnel, null),
     RADIO("Radio", AppIcons.Radio, Tab.RADIO),
-    HISTORY("History", AppIcons.History, Tab.HISTORY),
     ALERTS("Alerts", AppIcons.Bell, Tab.ALERTS),
+    MAP("Map", AppIcons.Map, Tab.MAP),
+    HISTORY("History", AppIcons.History, Tab.HISTORY),
     SETTINGS("Settings", AppIcons.Settings, null),
 }
 
@@ -150,9 +149,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
         }
     }
     val nowPlaying by app.player.state.collectAsStateWithLifecycle()
-    val activeFilter by mapVm.activeFilter.collectAsStateWithLifecycle()
     val editingFilter by mapVm.editing.collectAsStateWithLifecycle()
-    val filtersOpen by mapVm.filtersOpen.collectAsStateWithLifecycle()
     val savedFilters by mapVm.savedFilters.collectAsStateWithLifecycle()
     val showMiniPlayer = nowPlaying.kind != PlayKind.NONE
 
@@ -180,13 +177,11 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            val selected = if (tab == Tab.MAP && filtersOpen) BarItem.FILTERS else BarItem.entries.first { it.tab == tab }
             FloatingNavBar(
-                items = BarItem.entries.map { NavItem(it.label, it.icon, dot = it == BarItem.FILTERS && activeFilter.isActive) },
-                selectedIndex = selected.ordinal,
+                items = BarItem.entries.map { NavItem(it.label, it.icon) },
+                selectedIndex = BarItem.entries.first { it.tab == tab }.ordinal,
                 onSelect = { i ->
                     when (val item = BarItem.entries[i]) {
-                        BarItem.FILTERS -> { tab = Tab.MAP; mapVm.setFiltersOpen(true) }
                         BarItem.SETTINGS -> showSettings = true
                         else -> tab = item.tab!!
                     }
