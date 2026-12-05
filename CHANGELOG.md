@@ -2,6 +2,15 @@
 
 Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
 
+## v0.1.7
+
+### App
+- The trail length, heading line and altitude band sliders now keep the value you set. They often saved the previous one, especially after a quick drag or a tap.
+- Clean-up after a code review: unused code removed and duplicated code shared. Nothing else should look or work differently.
+
+### Server (sky-alert)
+- Clean-up: code the old web UI left behind is removed. No change in behaviour.
+
 ## v0.1.6
 
 ### App
