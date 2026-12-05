@@ -102,11 +102,10 @@ fun SettingsScreen(settings: AppSettings, repo: SettingsRepository, onBack: () -
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
                 for (item in SettingsPage.entries) {
                     ListItem(
-                        headlineContent = { Text(item.title) },
                         supportingContent = { Text(item.summary) },
                         trailingContent = { Icon(painterResource(AppIcons.ChevronRight), contentDescription = null) },
                         modifier = Modifier.clickable { page = item },
-                    )
+                    ) { Text(item.title) }
                 }
             }
             return@Scaffold
@@ -201,20 +200,23 @@ private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
     val step = Defaults.TRAIL_STEP_SECONDS
     val stepCount = Defaults.MAX_TRAIL_SECONDS / step
     var trailStep by remember(settings.trailSeconds) { mutableFloatStateOf((settings.trailSeconds / step).toFloat()) }
-    val trailSecs = trailStep.roundToInt() * step
-    Text("Trails: ${formatTrail(trailSecs)}", style = MaterialTheme.typography.bodyMedium)
+    // Worked out from the state when used: onValueChangeFinished often runs before a recomposition,
+    // so a value computed during composition would still be the old one.
+    fun trailSecs() = trailStep.roundToInt() * step
+    Text("Trails: ${formatTrail(trailSecs())}", style = MaterialTheme.typography.bodyMedium)
     Slider(
         value = trailStep, onValueChange = { trailStep = it.roundToInt().toFloat() },
         valueRange = 0f..stepCount.toFloat(), steps = stepCount - 1,
-        onValueChangeFinished = { scope.launch { repo.setTrailSeconds(trailSecs) } },
+        onValueChangeFinished = { scope.launch { repo.setTrailSeconds(trailSecs()) } },
     )
 
-    // Heading line for the selected plane: off, 5, 10, 20 … 60 min.
+    // Heading line for the selected plane: off, then the steps in Defaults.HEADING_LINE_MINUTES.
     val headingSteps = Defaults.HEADING_LINE_MINUTES
     var headingIdx by remember(settings.headingLineMinutes) {
         mutableFloatStateOf(headingSteps.indexOf(settings.headingLineMinutes).coerceAtLeast(0).toFloat())
     }
-    val headingMin = headingSteps[headingIdx.roundToInt().coerceIn(0, headingSteps.lastIndex)]
+    fun headingMin() = headingSteps[headingIdx.roundToInt().coerceIn(0, headingSteps.lastIndex)]
+    val headingMin = headingMin()
     Text(
         "Heading line: " + if (headingMin == 0) "off" else "$headingMin min ahead (selected plane)",
         style = MaterialTheme.typography.bodyMedium,
@@ -222,7 +224,7 @@ private fun MapSettings(settings: AppSettings, repo: SettingsRepository) {
     Slider(
         value = headingIdx, onValueChange = { headingIdx = it.roundToInt().toFloat() },
         valueRange = 0f..headingSteps.lastIndex.toFloat(), steps = headingSteps.size - 2,
-        onValueChangeFinished = { scope.launch { repo.setHeadingLineMinutes(headingMin) } },
+        onValueChangeFinished = { scope.launch { repo.setHeadingLineMinutes(headingMin()) } },
     )
 
     Text("Labels", style = MaterialTheme.typography.bodyMedium)

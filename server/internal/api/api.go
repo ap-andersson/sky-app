@@ -5,17 +5,14 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"html/template"
 	"log/slog"
 	"mime"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/ap-andersson/sky-app/server/internal/monitor"
-	"github.com/ap-andersson/sky-app/server/internal/rules"
 	"github.com/ap-andersson/sky-app/server/internal/store"
 )
 
@@ -104,20 +101,6 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
 func (s *Server) internal(w http.ResponseWriter, err error) {
 	slog.Error("api", "err", err)
 	writeErr(w, http.StatusInternalServerError, "internal error")
-}
-
-func validate(rule *rules.Rule) error {
-	rule.Name = strings.TrimSpace(rule.Name)
-	if rule.Name == "" {
-		return errors.New("name is required")
-	}
-	if _, err := rules.Compile(*rule); err != nil {
-		return err
-	}
-	if rule.Notify.Priority != 0 {
-		rule.Notify.Priority = rules.NormalizePriority(rule.Notify.Priority)
-	}
-	return nil
 }
 
 // statusInfo is everything the status page shows.

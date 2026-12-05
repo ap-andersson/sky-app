@@ -59,6 +59,16 @@ object Geo {
         return lat2 / RAD to ((lon2 / RAD + 540) % 360) - 180
     }
 
+    /** The initial great-circle bearing from the first point to the second, in degrees from north. */
+    fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val p1 = lat1 * RAD
+        val p2 = lat2 * RAD
+        val dl = (lon2 - lon1) * RAD
+        val y = sin(dl) * cos(p2)
+        val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
+        return (atan2(y, x) / RAD + 360) % 360
+    }
+
     /** A circle as a ring of points. */
     fun circleRing(lat: Double, lon: Double, km: Double, steps: Int = 72): List<Pair<Double, Double>> =
         (0 until steps).map { destination(lat, lon, 360.0 * it / steps, km) }

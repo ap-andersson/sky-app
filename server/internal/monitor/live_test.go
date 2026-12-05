@@ -40,7 +40,7 @@ func step(m *Monitor, now time.Time, ac []aircraft.Aircraft, rs []*rules.Compile
 
 func TestLiveNotifications(t *testing.T) {
 	m := &Monitor{cfg: Config{MaxSeen: time.Minute},
-		eng: engine.New(nil, time.Minute), live: map[string]*liveNote{}}
+		eng: engine.New(time.Minute), live: map[string]*liveNote{}}
 	high, low := rule(t, "high", 5), rule(t, "low", 2)
 	rs := []*rules.Compiled{high, low}
 	mil := aircraft.Aircraft{Hex: "4ab123", Reg: "84-0001", DBFlags: aircraft.FlagMilitary, AltBaro: fp(3000)}
@@ -105,7 +105,7 @@ func TestLiveNotifications(t *testing.T) {
 }
 
 func TestSummarisedNotTracked(t *testing.T) {
-	m := &Monitor{cfg: Config{MaxSeen: time.Minute}, eng: engine.New(nil, time.Minute), live: map[string]*liveNote{}}
+	m := &Monitor{cfg: Config{MaxSeen: time.Minute}, eng: engine.New(time.Minute), live: map[string]*liveNote{}}
 	m.track(time.Now(), []notify.Message{{SequenceID: "x", Summary: true}}, map[string]engine.Event{})
 	if len(m.live) != 0 {
 		t.Error("summary was tracked")

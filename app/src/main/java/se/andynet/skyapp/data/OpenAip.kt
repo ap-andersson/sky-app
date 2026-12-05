@@ -1,9 +1,5 @@
 package se.andynet.skyapp.data
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.Request
-
 /**
  * openAIP's aviation map: airspaces and points from its vector tiles, drawn
  * over the map. Groups and colours follow the user's tar1090 fork.
@@ -60,14 +56,7 @@ object OpenAipKey {
     /** The key from [adsbUrl]'s config.js, or null if it has none. Cached per URL. */
     suspend fun get(adsbUrl: String): String? {
         cached?.let { (url, key) -> if (url == adsbUrl) return key }
-        val key = withContext(Dispatchers.IO) {
-            runCatching {
-                Http.client.newCall(Request.Builder().url(adsbUrl.trimEnd('/') + "/config.js").build()).execute().use { r ->
-                    if (!r.isSuccessful) return@use null
-                    parse(r.body.string())
-                }
-            }.getOrNull()
-        }
+        val key = runCatching { Http.getTextOrNull(adsbUrl.trimEnd('/') + "/config.js")?.let(::parse) }.getOrNull()
         cached = adsbUrl to key
         return key
     }

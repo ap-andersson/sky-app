@@ -66,7 +66,6 @@ data class MapUiState(
     val historyTrack: HistoryTrack? = null,
     val lastSuccessMs: Long = 0,
     val error: String? = null,
-    val totalAircraft: Int = 0,
     /** A short message shown over the map, e.g. when an alert's aircraft can't be found. */
     val notice: String? = null,
 ) {
@@ -205,7 +204,6 @@ class MapViewModel(private val settingsRepo: SettingsRepository, filesDir: java.
         val visible = list.filter {
             it.hasPosition && (it.seenPos ?: 0.0) < MAX_POSITION_AGE_S && (showGround || !it.isNonAircraft)
         }
-        val keepSeconds = settings.value.trailSeconds
         val selectedHex = _state.value.selectedHex
         var selectedTrail = _state.value.selectedTrail
 
@@ -222,7 +220,7 @@ class MapViewModel(private val settingsRepo: SettingsRepository, filesDir: java.
             }
         }
         // Drop old points, and trails of aircraft that have gone.
-        val cutoff = now - keepSeconds
+        val cutoff = now - keep
         val it = trails.entries.iterator()
         while (it.hasNext()) {
             val (_, q) = it.next()
@@ -234,11 +232,10 @@ class MapViewModel(private val settingsRepo: SettingsRepository, filesDir: java.
             s.copy(
                 aircraft = visible,
                 trends = trendTracker.update(visible, now),
-                trails = trailSnapshot(keepSeconds),
+                trails = trailSnapshot(keep),
                 selectedTrail = selectedTrail,
                 lastSuccessMs = System.currentTimeMillis(),
                 error = null,
-                totalAircraft = list.size,
             )
         }
         pendingFocus?.let { (hex, until) ->

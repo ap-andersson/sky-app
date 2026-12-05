@@ -138,7 +138,7 @@ func (m *Monitor) refreshLive(now time.Time, snap *aircraft.Snapshot, rs []*rule
 			if n.state != stateLive {
 				n.state, n.changed = stateLive, now
 			}
-			n.ev = engine.Event{Rule: r, Aircraft: *a, Ctx: &rules.Ctx{A: a, Home: m.cfg.Home}, At: now}
+			n.ev = engine.Event{Rule: r, Aircraft: *a, At: now}
 			msg := m.format(n.ev)
 			msg.Update = true
 			n.msg, n.lastSent = msg, now

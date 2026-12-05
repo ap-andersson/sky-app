@@ -25,8 +25,7 @@ type Config struct {
 	Poll         time.Duration
 	MaxSeen      time.Duration
 	Confirm      time.Duration // a match must hold this long, over 3 positions, to notify
-	Home         *rules.LatLon
-	MaxPerMinute int // notifications per key and minute before the rest are summarised
+	MaxPerMinute int           // notifications per key and minute before the rest are summarised
 	DryRun       bool
 	KeepHistory  time.Duration
 	Routes       *routes.Client // nil: no route lookups
@@ -54,7 +53,7 @@ type Monitor struct {
 	push      *notify.Pusher              // nil: rules are matched but nothing is sent
 	outbox    chan notify.Message
 	live      map[string]*liveNote // by sequence id; only touched by the poll loop
-	live_     int                  // len(live), for Status (under mu)
+	liveCount int                  // len(live), for Status (under mu)
 }
 
 // New creates a monitor. Call LoadRules before Run.
@@ -72,7 +71,7 @@ func New(cfg Config, st *store.Store) *Monitor {
 }
 
 func newEngine(cfg Config) *engine.Engine {
-	e := engine.New(cfg.Home, cfg.MaxSeen)
+	e := engine.New(cfg.MaxSeen)
 	if cfg.Confirm > 0 {
 		e.Confirm, e.ConfirmPositions = cfg.Confirm, 3
 	}
@@ -236,7 +235,7 @@ func (m *Monitor) poll(ctx context.Context) {
 	for _, t := range m.throttles {
 		m.pending += t.Pending()
 	}
-	m.live_ = len(m.live)
+	m.liveCount = len(m.live)
 	m.mu.Unlock()
 	for _, msg := range out {
 		select {
@@ -342,7 +341,7 @@ func (m *Monitor) Status() Status {
 	if m.snap != nil {
 		s.Aircraft = len(m.snap.Aircraft)
 	}
-	s.LiveNotifications = m.live_
+	s.LiveNotifications = m.liveCount
 	if m.cfg.Routes != nil {
 		st := m.cfg.Routes.Stats()
 		s.RouteAPI, s.Routes = m.cfg.Routes.URL, &st
@@ -369,23 +368,19 @@ type AircraftView struct {
 	Source     string          `json:"source,omitempty"`
 	Military   bool            `json:"military,omitempty"`
 	DistanceKm *float64        `json:"distance_km,omitempty"`
-	Bearing    *float64        `json:"bearing,omitempty"`
 	Route      *aircraft.Route `json:"route,omitempty"`
 	Seen       float64         `json:"seen"`
 	Matches    []string        `json:"matches"`
 }
 
 func (m *Monitor) view(a *aircraft.Aircraft) (AircraftView, *rules.Ctx) {
-	ctx := &rules.Ctx{A: a, Home: m.cfg.Home}
+	ctx := &rules.Ctx{A: a}
 	v := AircraftView{Hex: a.Hex, Reg: a.Reg, Callsign: a.Callsign(), Type: a.TypeCode, Desc: a.Desc,
 		Alt: a.AltBaro, OnGround: a.OnGround, GS: a.GS, Track: a.Track, Lat: a.Lat, Lon: a.Lon, Squawk: a.Squawk, Emergency: a.Emergency,
 		Category: a.Category, Source: a.Source, Military: a.DBFlags&aircraft.FlagMilitary != 0,
 		Route: a.Route, Seen: a.Seen, Matches: []string{}}
 	if d, ok := ctx.DistanceKm(); ok {
 		v.DistanceKm = &d
-	}
-	if b, ok := ctx.BearingDeg(); ok {
-		v.Bearing = &b
 	}
 	return v, ctx
 }

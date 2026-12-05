@@ -58,8 +58,8 @@ import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
 import se.andynet.skyapp.data.AppSettings
-import se.andynet.skyapp.data.OLD_ICON_SCALE_FACTOR
 import se.andynet.skyapp.data.adsb.TrailPoint
+import se.andynet.skyapp.data.rules.Geo
 
 object MapIds {
     const val SRC_AIRCRAFT = "aircraft"
@@ -127,7 +127,7 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             lineDasharray(arrayOf(0.1f, 2.5f)), lineCap(Property.LINE_CAP_ROUND),
         )
     )
-    // Heading line: dashed, in the plane's altitude colour, with a tick every 10 minutes.
+    // Heading line: dashed, in the plane's altitude colour, with ticks along it (see headingFeatures).
     style.addLayer(
         LineLayer(MapIds.LYR_HEADING, MapIds.SRC_HEADING).withProperties(
             lineColor(toColor(get("color"))), lineWidth(2f), lineOpacity(0.9f),
@@ -153,7 +153,7 @@ fun setupStyle(context: Context, style: Style, dark: Boolean, settings: AppSetti
             iconIgnorePlacement(true),
             iconSize(iconSizeExpr(settings.iconScale)),
             iconOpacity(GLOW_OPACITY),
-        ).withFilter(eq(get("selected"), literal(true)))
+        ).withFilter(isSelected())
     )
     // Thin dark border around every plane, so light colours (yellow, cyan) stay visible on the
     // light map. Same fattened-plane trick as the selection outline, just thinner.
@@ -220,8 +220,8 @@ fun applySettings(style: Style, settings: AppSettings) {
 const val DIM_COLOR = "#8A909C"
 const val DIM_OPACITY = 0.45f
 
-// The bitmap is 2x for sharpness (0.5); 100 % is what used to be 120 %.
-private const val BASE_ICON_SIZE = 0.5f * OLD_ICON_SCALE_FACTOR
+// The bitmap is drawn at 2x for sharpness, so 0.5 would be 24 dp; 100 % is 0.6 (~29 dp).
+private const val BASE_ICON_SIZE = 0.6f
 private const val BORDER_SUFFIX = "-border"
 private const val SELECTED_BORDER_SUFFIX = "-border-selected"
 private const val SELECTION_GLOW = "selection-glow"
@@ -239,7 +239,7 @@ private fun iconSizeExpr(userScale: Float) = product(literal(userScale * BASE_IC
 private fun isSelected() = eq(get("selected"), literal(true))
 
 /** Label offset in ems: clear of the icon's right edge (the icon is ~29 dp at 100 %). */
-private fun labelOffset(iconScale: Float) = arrayOf(1.6f * OLD_ICON_SCALE_FACTOR * iconScale + 0.3f, 0f)
+private fun labelOffset(iconScale: Float) = arrayOf(1.92f * iconScale + 0.3f, 0f)
 
 private fun planeBitmap(context: Context, @DrawableRes res: Int): Bitmap {
     val d = ContextCompat.getDrawable(context, res)!!
@@ -354,22 +354,12 @@ fun headingFeatures(
 ) {
     if (minutes <= 0 || gsKt < 30) return
     val metresPerMin = gsKt * 1852.0 / 60.0
-    val pts = (0..minutes).map { m -> destination(lat, lon, trackDeg, metresPerMin * m) }
+    val pts = (0..minutes).map { m ->
+        Geo.destination(lat, lon, trackDeg, metresPerMin * m / 1000).let { (la, lo) -> Point.fromLngLat(lo, la) }
+    }
     lines += Feature.fromGeometry(LineString.fromLngLats(pts)).apply { addStringProperty("color", color) }
     // Ticks every minute on short lines, every 5 min up to 15 min, else every 10 min; and one at the end.
     val step = when { minutes <= 5 -> 1; minutes <= 15 -> 5; else -> 10 }
     val at = ((step..minutes step step) + minutes).toSortedSet()
     for (m in at) ticks += Feature.fromGeometry(pts[m]).apply { addStringProperty("color", color) }
-}
-
-/** Great-circle destination from a start point, bearing (degrees) and distance (metres). */
-private fun destination(lat: Double, lon: Double, bearingDeg: Double, metres: Double): Point {
-    val r = 6_371_000.0
-    val d = metres / r
-    val b = Math.toRadians(bearingDeg)
-    val p1 = Math.toRadians(lat)
-    val l1 = Math.toRadians(lon)
-    val p2 = Math.asin(Math.sin(p1) * Math.cos(d) + Math.cos(p1) * Math.sin(d) * Math.cos(b))
-    val l2 = l1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(p1), Math.cos(d) - Math.sin(p1) * Math.sin(p2))
-    return Point.fromLngLat(Math.toDegrees(l2), Math.toDegrees(p2))
 }

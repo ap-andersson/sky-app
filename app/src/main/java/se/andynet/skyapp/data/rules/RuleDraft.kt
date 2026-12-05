@@ -51,7 +51,7 @@ object Drafts {
     /** Comparisons whose value is a comma-separated list. Regex is one pattern (commas are syntax). */
     private val LIST_CMPS = setOf("eq", "in", "glob", "contains")
 
-    /** The editor's model of [n], or null if it's deeper than the editor handles or uses saved lists. */
+    /** The editor's model of [n], or null if it's deeper than the editor handles */
     fun fromNode(n: Node): GroupDraft? = group(n, depth = 1)
 
     private fun group(n: Node, depth: Int): GroupDraft? {
@@ -67,7 +67,6 @@ object Drafts {
     }
 
     private fun cond(n: Node): CondDraft? {
-        if (n.list != null) return null
         val v = n.value
         val base = CondDraft(field = n.field ?: return null, cmp = if (n.cmp == "in") "eq" else n.cmp ?: return null, not = n.not)
         return when {

@@ -30,7 +30,7 @@ func run(e *Engine, r *rules.Compiled, at time.Duration, a []aircraft.Aircraft) 
 
 func TestSighting(t *testing.T) {
 	r := rule(t, rules.ModeSighting)
-	e := New(nil, time.Minute)
+	e := New(time.Minute)
 	steps := []struct {
 		at   time.Duration
 		a    []aircraft.Aircraft
@@ -54,7 +54,7 @@ func TestSighting(t *testing.T) {
 
 func TestTransition(t *testing.T) {
 	r := rule(t, rules.ModeTransition)
-	e := New(nil, time.Minute)
+	e := New(time.Minute)
 	steps := []struct {
 		at   time.Duration
 		a    []aircraft.Aircraft
@@ -76,7 +76,7 @@ func TestTransition(t *testing.T) {
 
 func TestStateIsPruned(t *testing.T) {
 	r := rule(t, rules.ModeSighting)
-	e := New(nil, time.Minute)
+	e := New(time.Minute)
 	run(e, r, 0, ac("7700", 0))
 	run(e, r, 31*time.Minute, nil)
 	if e.Tracked() != 0 {
@@ -95,7 +95,7 @@ func at(squawk string, lat, lon float64) []aircraft.Aircraft {
 
 func TestConfirm(t *testing.T) {
 	r := rule(t, rules.ModeSighting)
-	e := New(nil, time.Minute)
+	e := New(time.Minute)
 	e.Confirm, e.ConfirmPositions = 5*time.Second, 3
 	s := time.Second
 	steps := []struct {
@@ -130,7 +130,7 @@ func TestConfirm(t *testing.T) {
 		}
 	}
 	// The glitch left nothing behind that would hold back a later alert.
-	e2 := New(nil, time.Minute)
+	e2 := New(time.Minute)
 	e2.Confirm, e2.ConfirmPositions = 5*time.Second, 3
 	run(e2, r, 0, at("7700", 58, 15))
 	run(e2, r, s, nil)

@@ -5,40 +5,22 @@ import (
 	"fmt"
 	"math"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/ap-andersson/sky-app/server/internal/aircraft"
 )
 
-// LatLon is a position in degrees.
-type LatLon struct {
-	Lat float64 `json:"lat"`
-	Lon float64 `json:"lon"`
-}
-
 // Ctx is the aircraft being evaluated, plus what the rules need besides it.
 type Ctx struct {
-	A    *aircraft.Aircraft
-	Home *LatLon // reference point for distance; nil means use the feed's r_dst
-
-	distDone bool
-	distKm   float64
-	distOK   bool
+	A *aircraft.Aircraft
 }
 
-// DistanceKm is the aircraft's distance from home (or the receiver), if known.
+// DistanceKm is the aircraft's distance from the receiver (the feed's r_dst), if known.
 func (c *Ctx) DistanceKm() (float64, bool) {
-	if !c.distDone {
-		c.distDone = true
-		switch {
-		case c.Home != nil && c.A.Lat != nil && c.A.Lon != nil:
-			c.distKm, c.distOK = haversineKm(c.Home.Lat, c.Home.Lon, *c.A.Lat, *c.A.Lon), true
-		case c.Home == nil && c.A.RDst != nil:
-			c.distKm, c.distOK = *c.A.RDst*kmPerNM, true
-		}
+	if c.A.RDst == nil {
+		return 0, false
 	}
-	return c.distKm, c.distOK
+	return *c.A.RDst * kmPerNM, true
 }
 
 const kmPerNM = 1.852
@@ -98,7 +80,7 @@ func iata(a *aircraft.Airport) string {
 	return a.IATA
 }
 
-// Fields lists the fields a condition can test. The UI uses it to build its editor.
+// fields are the fields a condition can test, by name.
 var fields = map[string]field{
 	"hex":                 {kind: kindString, desc: "ICAO 24-bit address", str: func(c *Ctx) string { return c.A.Hex }},
 	"reg":                 {kind: kindString, desc: "Registration", str: func(c *Ctx) string { return c.A.Reg }},
@@ -128,38 +110,11 @@ var fields = map[string]field{
 	"emergency_active": {kind: kindBool, desc: "Emergency status set (not none)", bool: func(c *Ctx) bool { return c.A.Emergency != "" && c.A.Emergency != "none" }},
 }
 
-// FieldInfo describes a field for the UI.
-type FieldInfo struct {
-	Name string   `json:"name"`
-	Kind string   `json:"kind"`
-	Desc string   `json:"desc"`
-	Cmps []string `json:"cmps"`
-}
-
 var (
 	stringCmps = []string{"eq", "glob", "contains", "regex", "between", "exists"}
 	numberCmps = []string{"lt", "lte", "gt", "gte", "eq", "between", "exists"}
 	boolCmps   = []string{"is"}
 )
-
-// Fields returns the available fields, sorted by name.
-func Fields() []FieldInfo {
-	out := make([]FieldInfo, 0, len(fields))
-	for name, f := range fields {
-		fi := FieldInfo{Name: name, Desc: f.desc}
-		switch f.kind {
-		case kindString:
-			fi.Kind, fi.Cmps = "string", stringCmps
-		case kindNumber:
-			fi.Kind, fi.Cmps = "number", numberCmps
-		case kindBool:
-			fi.Kind, fi.Cmps = "bool", boolCmps
-		}
-		out = append(out, fi)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
-}
 
 func compileCondition(n *Node) (matcher, error) {
 	f, ok := fields[n.Field]
@@ -349,20 +304,4 @@ func compileBool(f field, n *Node) (matcher, error) {
 		}
 	}
 	return func(c *Ctx) bool { return f.bool(c) == want }, nil
-}
-
-// BearingDeg is the direction from home (or the receiver) to the aircraft, if known.
-func (c *Ctx) BearingDeg() (float64, bool) {
-	switch {
-	case c.Home != nil && c.A.Lat != nil && c.A.Lon != nil:
-		rad := math.Pi / 180
-		lat1, lat2 := c.Home.Lat*rad, *c.A.Lat*rad
-		dLon := (*c.A.Lon - c.Home.Lon) * rad
-		y := math.Sin(dLon) * math.Cos(lat2)
-		x := math.Cos(lat1)*math.Sin(lat2) - math.Sin(lat1)*math.Cos(lat2)*math.Cos(dLon)
-		return math.Mod(math.Atan2(y, x)/rad+360, 360), true
-	case c.Home == nil && c.A.RDir != nil:
-		return *c.A.RDir, true
-	}
-	return 0, false
 }

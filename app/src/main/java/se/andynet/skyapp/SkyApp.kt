@@ -43,8 +43,6 @@ class SkyApp : Application(), SingletonImageLoader.Factory {
         AlertNotifications.createChannels(this)
     }
 
-    val http get() = Http.client
-
     /** Coil loads images through our OkHttp client, so they carry the app's User-Agent. */
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)

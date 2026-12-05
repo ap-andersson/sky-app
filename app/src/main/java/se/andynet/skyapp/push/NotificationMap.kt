@@ -19,10 +19,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.Style
 import org.maplibre.android.snapshotter.MapSnapshot
 import org.maplibre.android.snapshotter.MapSnapshotter
 import se.andynet.skyapp.data.AppSettings
-import se.andynet.skyapp.data.ThemeMode
 import se.andynet.skyapp.data.adsb.AdsbApi
 import se.andynet.skyapp.data.adsb.TrailPoint
 import se.andynet.skyapp.ui.map.AircraftIcons
@@ -54,7 +54,7 @@ object NotificationMap {
                 suspendCancellableCoroutine { cont ->
                     MapLibre.getInstance(context)
                     val options = MapSnapshotter.Options(WIDTH, HEIGHT)
-                        .withStyle(url)
+                        .withStyleBuilder(Style.Builder().fromUri(url))
                         .withCameraPosition(CameraPosition.Builder().target(LatLng(pos.lat, pos.lon)).zoom(ZOOM).build())
                         .withPixelRatio(context.resources.displayMetrics.density)
                         .withLogo(false)
@@ -68,12 +68,9 @@ object NotificationMap {
             }
         }
 
-    private fun isDark(context: Context, s: AppSettings) = when (s.theme) {
-        ThemeMode.DARK -> true
-        ThemeMode.LIGHT -> false
-        ThemeMode.AUTO -> context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
-            Configuration.UI_MODE_NIGHT_YES
-    }
+    private fun isDark(context: Context, s: AppSettings) = s.theme.isDark(
+        context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    )
 
     /** The trail and the plane on the snapshot. Runs on the main thread, while [snap] is alive. */
     private fun draw(context: Context, snap: MapSnapshot, pos: PushPos, type: String?, trail: List<TrailPoint>): Bitmap {

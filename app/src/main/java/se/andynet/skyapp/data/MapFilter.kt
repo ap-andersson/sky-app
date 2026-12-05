@@ -44,10 +44,6 @@ data class MapFilter(
     val isActive: Boolean
         get() = kinds.isNotEmpty() || flags.isNotEmpty() || minFt > 0 || maxFt < ALT_TOP || text.isNotBlank()
 
-    /** Number of separate conditions set, for the pill and the nav badge. */
-    val count: Int
-        get() = listOf(kinds.isNotEmpty(), flags.isNotEmpty(), minFt > 0 || maxFt < ALT_TOP, text.isNotBlank()).count { it }
-
     fun matches(a: Aircraft): Boolean {
         if (kinds.isNotEmpty()) {
             val cls = AircraftIcons.classify(a.typeCode, a.category).cls

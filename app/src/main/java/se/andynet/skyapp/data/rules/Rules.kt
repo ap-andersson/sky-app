@@ -30,8 +30,6 @@ data class Node(
     val field: String? = null,
     val cmp: String? = null,
     val value: JsonElement? = null,
-    /** A saved list in sky-alert's library. The app has no library, so these don't compile here. */
-    val list: String? = null,
 ) {
     val isGroup get() = op != null
 
@@ -158,7 +156,7 @@ object Rules {
 
     private fun compileNode(n: Node, path: String, depth: Int): Matcher {
         if (n.op != null) {
-            if (n.field != null || n.cmp != null || n.value.isSet() || n.list != null) {
+            if (n.field != null || n.cmp != null || n.value.isSet()) {
                 throw RuleException("$path: a node is either a group (op) or a condition (field), not both")
             }
             if (depth > MAX_DEPTH) throw RuleException("$path: groups nested deeper than $MAX_DEPTH levels")
@@ -187,7 +185,6 @@ object Rules {
 
     private fun compileCondition(n: Node): Matcher {
         val f = byName[n.field] ?: throw RuleException("unknown field \"${n.field}\"")
-        if (n.list != null) throw RuleException("saved lists are only available in sky-alert")
         if (n.cmp == "exists") {
             val want = if (n.value.isSet()) n.value.asBool() ?: throw RuleException("exists takes true or false") else true
             return when (f.kind) {

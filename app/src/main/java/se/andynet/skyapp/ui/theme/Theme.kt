@@ -9,11 +9,7 @@ import androidx.compose.ui.graphics.Color
 import se.andynet.skyapp.data.ThemeMode
 
 @Composable
-fun isDark(mode: ThemeMode): Boolean = when (mode) {
-    ThemeMode.AUTO -> isSystemInDarkTheme()
-    ThemeMode.LIGHT -> false
-    ThemeMode.DARK -> true
-}
+fun isDark(mode: ThemeMode): Boolean = mode.isDark(isSystemInDarkTheme())
 
 /*
  * Colours from sky-history's frontend (sky-history/frontend/src/style.css, :root), so the apps look like one family. Fixed palettes: no

@@ -63,9 +63,3 @@ func inPolygon(pts [][2]float64, lat, lon float64) bool {
 	}
 	return in
 }
-
-// ValidateRegion checks a region without compiling a rule around it.
-func ValidateRegion(r *Region) error {
-	_, err := compileRegion(r)
-	return err
-}

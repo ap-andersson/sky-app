@@ -117,11 +117,7 @@ func TestRegion(t *testing.T) {
 	}
 }
 
-func TestDistanceForNotifications(t *testing.T) {
-	ctx := &Ctx{A: &hercules, Home: &LatLon{58.4, 15.8}}
-	if d, ok := ctx.DistanceKm(); !ok || d < 11 || d > 12.5 {
-		t.Errorf("distance from home: %v %v", d, ok)
-	}
+func TestDistance(t *testing.T) {
 	if d, ok := (&Ctx{A: &ryanair}).DistanceKm(); !ok || d != 10*1.852 {
 		t.Errorf("distance from r_dst: %v %v", d, ok)
 	}
@@ -150,15 +146,11 @@ func TestCompileErrors(t *testing.T) {
 	}
 }
 
-func TestCompileAll(t *testing.T) {
-	off := false
+func TestCompileDefaults(t *testing.T) {
 	m := Node{Op: "all", Items: []Node{{Field: "military", Cmp: "is"}}}
-	cs, err := CompileAll([]Rule{{ID: "a", Match: m}, {ID: "b", Match: m, Enabled: &off}})
-	if err != nil || len(cs) != 1 || cs[0].Rearm == 0 || cs[0].Priority != 3 || cs[0].Mode != ModeSighting {
-		t.Fatalf("got %v, %v", cs, err)
-	}
-	if _, err := CompileAll([]Rule{{ID: "a", Match: m}, {ID: "a", Match: m}}); err == nil {
-		t.Error("duplicate ids should fail")
+	c, err := Compile(Rule{ID: "a", Match: m})
+	if err != nil || c.Rearm == 0 || c.Priority != 3 || c.Mode != ModeSighting {
+		t.Fatalf("got %+v, %v", c, err)
 	}
 }
 

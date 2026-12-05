@@ -20,7 +20,6 @@ data class Receiver(
     val lat: Double?,
     val lon: Double?,
     val haveTraces: Boolean,
-    val version: String?,
 )
 
 /**
@@ -87,7 +86,6 @@ class AdsbApi(private val baseUrl: () -> String) {
             lat = o.num("lat"),
             lon = o.num("lon"),
             haveTraces = (o["haveTraces"] as? JsonPrimitive)?.booleanOrNull ?: false,
-            version = o.str("version"),
         )
     }
 

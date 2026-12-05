@@ -11,7 +11,16 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-enum class ThemeMode { AUTO, LIGHT, DARK }
+enum class ThemeMode {
+    AUTO, LIGHT, DARK;
+
+    /** Whether this mode is dark, given whether the system is in dark mode. */
+    fun isDark(systemDark: Boolean): Boolean = when (this) {
+        AUTO -> systemDark
+        LIGHT -> false
+        DARK -> true
+    }
+}
 
 /** Fields that can be shown in an aircraft's map label, in display order. */
 enum class LabelField(val title: String) {
@@ -32,10 +41,10 @@ enum class LabelPreset(val title: String, val fields: Set<LabelField>) {
     DETAILED("Detailed", setOf(LabelField.CALLSIGN, LabelField.ROUTE, LabelField.TYPE, LabelField.ALTITUDE, LabelField.SPEED)),
 }
 
-/** Base URLs default to the public hosts. */
-/** The old icon size that is the new 100 % (2026-12-01). */
-const val OLD_ICON_SCALE_FACTOR = 1.2f
+/** The old icon size that is the new 100 % (2026-12-01): saved sizes from before are divided by it. */
+private const val OLD_ICON_SCALE_FACTOR = 1.2f
 
+/** Defaults; base URLs are the public hosts. */
 object Defaults {
     const val ADSB_URL = "https://adsb.andynet.se"
     const val AIRBAND_URL = "https://airband.andynet.se"

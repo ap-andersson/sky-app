@@ -60,7 +60,6 @@ import se.andynet.skyapp.data.rules.Node
 import se.andynet.skyapp.data.rules.Region
 import se.andynet.skyapp.data.rules.Geo
 import androidx.compose.material3.AlertDialog
-import se.andynet.skyapp.data.rules.RuleException
 import se.andynet.skyapp.data.rules.RuleText
 import se.andynet.skyapp.data.rules.Rules
 import se.andynet.skyapp.ui.AppIcons

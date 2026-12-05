@@ -22,7 +22,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +70,7 @@ fun FilterSheet(
     onJumpTo: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -224,15 +225,16 @@ private fun AltitudeBand(filter: MapFilter, onChange: (MapFilter) -> Unit) {
     val step = MapFilter.ALT_STEP
     // Local while dragging; the map updates when the thumb is released.
     var range by remember(filter.minFt, filter.maxFt) { mutableStateOf(filter.minFt.toFloat()..filter.maxFt.toFloat()) }
-    val lo = (range.start / step).roundToInt() * step
-    val hi = (range.endInclusive / step).roundToInt() * step
-    Section("Altitude: " + altitudeText(lo, hi))
+    // Read from the state when used: onValueChangeFinished often runs before a recomposition.
+    fun lo() = (range.start / step).roundToInt() * step
+    fun hi() = (range.endInclusive / step).roundToInt() * step
+    Section("Altitude: " + altitudeText(lo(), hi()))
     RangeSlider(
         value = range,
         onValueChange = { range = it },
         valueRange = 0f..top,
         steps = MapFilter.ALT_TOP / step - 1,
-        onValueChangeFinished = { onChange(filter.copy(minFt = lo, maxFt = hi)) },
+        onValueChangeFinished = { onChange(filter.copy(minFt = lo(), maxFt = hi())) },
     )
 }
 

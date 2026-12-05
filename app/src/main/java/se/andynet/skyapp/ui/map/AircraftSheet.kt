@@ -167,8 +167,7 @@ fun AircraftSheet(
                 shadowElevation = 12.dp,
             ) {
                 Column {
-                    // Header: drag or tap here to expand/collapse.
-                    // Tap: expand/collapse. Long press: follow on/off.
+                    // Header: drag or tap to expand/collapse; long press turns following on/off.
                     val haptics = LocalHapticFeedback.current
                     Column(
                         dragModifier.combinedClickable(

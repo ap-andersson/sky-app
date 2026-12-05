@@ -72,11 +72,11 @@ import se.andynet.skyapp.ui.settings.SettingsScreen
 import se.andynet.skyapp.ui.theme.SkyTheme
 import se.andynet.skyapp.ui.theme.isDark
 
-enum class Tab(val label: String, @DrawableRes val icon: Int) {
-    MAP("Map", AppIcons.Map),
-    RADIO("Radio", AppIcons.Radio),
-    HISTORY("History", AppIcons.History),
-    ALERTS("Alerts", AppIcons.Bell),
+enum class Tab(val label: String) {
+    MAP("Map"),
+    RADIO("Radio"),
+    HISTORY("History"),
+    ALERTS("Alerts"),
 }
 
 /** The nav bar's buttons. Filters opens a sheet over the map, Settings a screen. */
@@ -153,6 +153,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
     val activeFilter by mapVm.activeFilter.collectAsStateWithLifecycle()
     val editingFilter by mapVm.editing.collectAsStateWithLifecycle()
     val filtersOpen by mapVm.filtersOpen.collectAsStateWithLifecycle()
+    val savedFilters by mapVm.savedFilters.collectAsStateWithLifecycle()
     val showMiniPlayer = nowPlaying.kind != PlayKind.NONE
 
     // Room the floating UI takes at the bottom: the nav bar, plus the mini player when shown.
@@ -250,7 +251,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
             CoverScreen {
                 FilterEditor(
                     initial = f,
-                    isNew = mapVm.savedFilters.value.none { it.id == f.id },
+                    isNew = savedFilters.none { it.id == f.id },
                     mapVm = mapVm,
                     onMakeAlert = { name, node, region -> alertsVm.newFrom(name, node, region) },
                 )

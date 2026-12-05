@@ -138,26 +138,6 @@ func Compile(r Rule) (*Compiled, error) {
 	return c, nil
 }
 
-// CompileAll compiles every enabled rule and checks that ids are unique.
-func CompileAll(rs []Rule) ([]*Compiled, error) {
-	seen := map[string]bool{}
-	var out []*Compiled
-	for _, r := range rs {
-		if seen[r.ID] {
-			return nil, fmt.Errorf("duplicate rule id %q", r.ID)
-		}
-		seen[r.ID] = true
-		c, err := Compile(r)
-		if err != nil {
-			return nil, err
-		}
-		if r.IsEnabled() {
-			out = append(out, c)
-		}
-	}
-	return out, nil
-}
-
 func compileNode(n *Node, path string, depth int) (matcher, error) {
 	if n.Op != "" {
 		if n.Field != "" || n.Cmp != "" || len(n.Value) > 0 {

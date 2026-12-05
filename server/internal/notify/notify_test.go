@@ -23,8 +23,7 @@ func TestFormat(t *testing.T) {
 	a := aircraft.Aircraft{Hex: "4ab123", Reg: "84-0001", TypeCode: "C130", Desc: "LOCKHEED C-130 Hercules",
 		Flight: "SVF881", AltBaro: fp(3500), GS: fp(250), Squawk: "7700", Emergency: "general",
 		Lat: fp(58.5), Lon: fp(15.6), Source: "mlat"}
-	ctx := &rules.Ctx{A: &a, Home: &rules.LatLon{Lat: 58.4, Lon: 15.6}}
-	m := Format(engine.Event{Rule: r, Aircraft: a, Ctx: ctx})
+	m := Format(engine.Event{Rule: r, Aircraft: a})
 	want := "LOCKHEED C-130 Hercules (C130)\n84-0001\n3500 ft · 250 kt · EMERGENCY GENERAL · mlat"
 	if m.Title != "SVF881 (Military)" || m.Message != want || m.Priority != 4 || m.Hex != "4ab123" {
 		t.Errorf("got %+v\nmessage:\n%s", m, m.Message)
@@ -37,7 +36,7 @@ func TestFormat(t *testing.T) {
 		t.Errorf("payload pos: %s", b)
 	}
 	a.Lat = nil
-	if m := Format(engine.Event{Rule: r, Aircraft: a, Ctx: ctx}); m.Pos != nil {
+	if m := Format(engine.Event{Rule: r, Aircraft: a}); m.Pos != nil {
 		t.Errorf("no position should give no Pos, got %+v", m.Pos)
 	}
 }
@@ -65,7 +64,7 @@ func TestFormatRoute(t *testing.T) {
 	}
 	a := aircraft.Aircraft{Hex: "4ac9e1", Flight: "SAS123", Route: &aircraft.Route{Airports: []aircraft.Airport{
 		{ICAO: "ESSA", IATA: "ARN", Location: "Stockholm"}, {ICAO: "EKCH", Location: "Copenhagen"}}}}
-	m := Format(engine.Event{Rule: r, Aircraft: a, Ctx: &rules.Ctx{A: &a}})
+	m := Format(engine.Event{Rule: r, Aircraft: a})
 	if want := "?? Stockholm ARN → Copenhagen EKCH"; m.Message != want || m.Title != "SAS123" {
 		t.Errorf("title %q, message:\n%s\nwant:\n%s", m.Title, m.Message, want)
 	}
@@ -77,7 +76,7 @@ func TestFormatRegWhenNoCallsign(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := aircraft.Aircraft{Hex: "4a81f4", Reg: "100008", TypeCode: "SF34", Desc: "SAAB 340", GS: fp(11), OnGround: true}
-	m := Format(engine.Event{Rule: r, Aircraft: a, Ctx: &rules.Ctx{A: &a}})
+	m := Format(engine.Event{Rule: r, Aircraft: a})
 	if want := "SAAB 340 (SF34)\non ground · 11 kt"; m.Title != "100008 (Sb)" || m.Message != want {
 		t.Errorf("title %q, message:\n%s", m.Title, m.Message)
 	}

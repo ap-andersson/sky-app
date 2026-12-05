@@ -22,8 +22,6 @@ import se.andynet.skyapp.ui.AppIcons
 import se.andynet.skyapp.ui.FloatingNavBarDefaults
 import se.andynet.skyapp.ui.history.HistoryTrack
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -46,7 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -73,8 +71,9 @@ import org.maplibre.android.style.sources.GeoJsonSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.Point
 import se.andynet.skyapp.data.ActiveFilter
-import se.andynet.skyapp.data.MapFilter
+import se.andynet.skyapp.data.AppSettings
 import se.andynet.skyapp.data.adsb.Aircraft
+import se.andynet.skyapp.data.rules.Geo
 import se.andynet.skyapp.ui.theme.isDark
 
 @Composable
@@ -459,8 +458,7 @@ private fun HistoryBanner(h: HistoryTrack, onClose: () -> Unit, modifier: Modifi
     }
 }
 
-/** Shows that a filter is on and how many aircraft it hides; tap to edit, ✕ to clear. */
-/** A round button floating on the map; filled while its feature is on. */
+/** A round button floating on the map; tinted while its feature is on. */
 @Composable
 private fun MapRoundButton(icon: Int, description: String, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -478,6 +476,7 @@ private fun MapRoundButton(icon: Int, description: String, on: Boolean, onClick:
     }
 }
 
+/** Shows that a filter is on and how many aircraft it hides; tap to edit, ✕ to clear. */
 @Composable
 private fun FilterPill(outside: Int, dimmed: Boolean, onClick: () -> Unit, onClear: () -> Unit) {
     Surface(
@@ -535,32 +534,25 @@ private fun ConnectionWarning(lastSuccessMs: Long, error: String?, modifier: Mod
 }
 
 /** History mode: only the past flight's track, with the plane at its last position. */
-private fun historyFeatures(st: MapUiState, h: HistoryTrack): MapFeatures {
+private fun historyFeatures(h: HistoryTrack): MapFeatures {
     val line = ArrayList<Feature>()
     val gaps = ArrayList<Feature>()
     trailFeatures(h.points, line, gaps)
     val last = h.points.last()
     val prev = h.points.getOrNull(h.points.size - 2) ?: last
+    val cls = AircraftIcons.classify(h.typeCode, null).cls
+    val color = AltitudeColors.hex(last.alt, last.onGround)
     val plane = Feature.fromGeometry(Point.fromLngLat(last.lon, last.lat)).apply {
         addStringProperty("hex", "")
-        addNumberProperty("track", bearing(prev.lat, prev.lon, last.lat, last.lon))
-        val cls = AircraftIcons.classify(h.typeCode, null).cls
+        addNumberProperty("track", Geo.bearing(prev.lat, prev.lon, last.lat, last.lon))
         addStringProperty("icon", iconId(cls))
         addNumberProperty("size", cls.scale)
         addNumberProperty("opacity", 1f)
-        addStringProperty("color", AltitudeColors.hex(last.alt, last.onGround))
+        addStringProperty("color", color)
         addStringProperty("label", h.title)
         addBooleanProperty("selected", true)
     }
-    val glow = AircraftIcons.classify(h.typeCode, null).cls to AltitudeColors.hex(last.alt, last.onGround)
-    return MapFeatures(listOf(plane), emptyList(), line, gaps = gaps, glow = glow)
-}
-
-private fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-    val p1 = Math.toRadians(lat1); val p2 = Math.toRadians(lat2); val dl = Math.toRadians(lon2 - lon1)
-    val y = Math.sin(dl) * Math.cos(p2)
-    val x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(dl)
-    return (Math.toDegrees(Math.atan2(y, x)) + 360) % 360
+    return MapFeatures(listOf(plane), emptyList(), line, gaps = gaps, glow = cls to color)
 }
 
 private class MapFeatures(
@@ -574,8 +566,8 @@ private class MapFeatures(
     val glow: Pair<IconClass, String>? = null,
 )
 
-private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings, filter: ActiveFilter): MapFeatures {
-    st.historyTrack?.let { return historyFeatures(st, it) }
+private fun buildFeatures(st: MapUiState, se: AppSettings, filter: ActiveFilter): MapFeatures {
+    st.historyTrack?.let { return historyFeatures(it) }
     // The filter: aircraft outside it are left out, or dimmed. The selected one always shows.
     val shown = ArrayList<Pair<Aircraft, Boolean>>(st.aircraft.size)
     for (a in st.aircraft) {
@@ -618,7 +610,7 @@ private fun buildFeatures(st: MapUiState, se: se.andynet.skyapp.data.AppSettings
                 AltitudeColors.hex(a.altitude, a.onGround), heading, ticks)
         }
     }
-    val glow = st.aircraft.firstOrNull { it.hex == st.selectedHex }?.let {
+    val glow = st.selected?.let {
         AircraftIcons.classify(it.typeCode, it.category).cls to AltitudeColors.hex(it.altitude, it.onGround)
     }
     return MapFeatures(aircraft, trails, selectedTrail, heading, ticks, gaps, glow)

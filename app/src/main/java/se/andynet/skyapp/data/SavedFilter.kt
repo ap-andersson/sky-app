@@ -8,7 +8,6 @@ import se.andynet.skyapp.data.rules.Ctx
 import se.andynet.skyapp.data.rules.Matcher
 import se.andynet.skyapp.data.rules.Node
 import se.andynet.skyapp.data.rules.Region
-import se.andynet.skyapp.data.rules.RuleException
 import se.andynet.skyapp.data.rules.Rules
 import java.util.UUID
 
@@ -37,7 +36,6 @@ data class SavedFilter(
 class ActiveFilter(val quick: MapFilter, saved: List<SavedFilter>) {
     private val matchers: List<Matcher> = saved.filter { it.enabled }.mapNotNull { f -> Rules.compileWithRegion(f.match, f.region) }
 
-    val savedOn: Int get() = matchers.size
     val isActive: Boolean get() = quick.isActive || matchers.isNotEmpty()
 
     fun matches(a: Aircraft, route: Route?): Boolean {

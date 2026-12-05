@@ -221,12 +221,22 @@ func (k *keyAPI) listRules(w http.ResponseWriter, r *http.Request, owner string)
 	writeJSON(w, http.StatusOK, out)
 }
 
-// validateKeyRule checks a rule from the app.
+// validateKeyRule checks a rule from the app and normalises its name and priority.
 func validateKeyRule(rule *rules.Rule) error {
 	if len(rule.Name) > 100 {
 		return errors.New("name is too long")
 	}
-	return validate(rule)
+	rule.Name = strings.TrimSpace(rule.Name)
+	if rule.Name == "" {
+		return errors.New("name is required")
+	}
+	if _, err := rules.Compile(*rule); err != nil {
+		return err
+	}
+	if rule.Notify.Priority != 0 {
+		rule.Notify.Priority = rules.NormalizePriority(rule.Notify.Priority)
+	}
+	return nil
 }
 
 func (k *keyAPI) saveRule(w http.ResponseWriter, r *http.Request, rule rules.Rule, code int) {

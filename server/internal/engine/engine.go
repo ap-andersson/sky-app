@@ -13,7 +13,6 @@ import (
 type Event struct {
 	Rule     *rules.Compiled
 	Aircraft aircraft.Aircraft
-	Ctx      *rules.Ctx // for distance and bearing
 	At       time.Time
 }
 
@@ -40,7 +39,6 @@ type state struct {
 // different positions, so a single bad position (a CPR or MLAT glitch, a jump into an area)
 // doesn't notify. Aircraft without a position only need the time.
 type Engine struct {
-	Home             *rules.LatLon
 	MaxSeen          time.Duration // ignore aircraft not heard from for longer than this
 	Confirm          time.Duration // a match must hold this long before it counts
 	ConfirmPositions int           // ... and over this many different positions
@@ -49,9 +47,9 @@ type Engine struct {
 	matched map[key]bool // what matched on the last Evaluate
 }
 
-// New returns an engine. home may be nil.
-func New(home *rules.LatLon, maxSeen time.Duration) *Engine {
-	return &Engine{Home: home, MaxSeen: maxSeen, states: map[key]*state{}}
+// New returns an engine.
+func New(maxSeen time.Duration) *Engine {
+	return &Engine{MaxSeen: maxSeen, states: map[key]*state{}}
 }
 
 // Evaluate runs rs over the snapshot and returns what should be notified now.
@@ -64,7 +62,7 @@ func (e *Engine) Evaluate(now time.Time, ac []aircraft.Aircraft, rs []*rules.Com
 		if a.Hex == "" || (e.MaxSeen > 0 && a.Seen > e.MaxSeen.Seconds()) {
 			continue
 		}
-		ctx := &rules.Ctx{A: a, Home: e.Home}
+		ctx := &rules.Ctx{A: a}
 		for _, r := range rs {
 			if !r.Matches(ctx) {
 				continue
@@ -105,7 +103,7 @@ func (e *Engine) Evaluate(now time.Time, ac []aircraft.Aircraft, rs []*rules.Com
 			if st.due {
 				st.due = false
 				st.lastNotify = now
-				events = append(events, Event{Rule: r, Aircraft: *a, Ctx: ctx, At: now})
+				events = append(events, Event{Rule: r, Aircraft: *a, At: now})
 			}
 		}
 	}
