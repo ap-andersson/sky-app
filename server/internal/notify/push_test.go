@@ -100,7 +100,7 @@ func TestPushIsEncryptedAndReadable(t *testing.T) {
 	if err := json.Unmarshal(decrypt(t, got, priv, auth), &pl); err != nil {
 		t.Fatal(err)
 	}
-	if pl.V != 1 || pl.Kind != "alert" || pl.ID != "sa-0123" || pl.Hex != "4ab123" || pl.Title != msg.Title || pl.Priority != 4 || pl.State != "live" {
+	if pl.V != 1 || pl.Kind != "alert" || pl.ID != "sa-0123" || pl.Hex != "4ab123" || pl.Title != "🟢 "+msg.Title || pl.Priority != 4 || pl.State != "live" {
 		t.Errorf("payload %+v", pl)
 	}
 }

@@ -2,6 +2,11 @@
 
 Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
 
+## Unreleased
+
+### Server (sky-alert)
+- Alert notifications start with 🟢 while the aircraft is heard and 🔴 once it's out of range (instead of "Out of range" in front of the title). The text is reordered: the aircraft (type · registration), the route, the numbers, and "Last seen" last.
+
 ## v0.1.8
 
 ### App

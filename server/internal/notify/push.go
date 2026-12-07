@@ -67,8 +67,20 @@ func PayloadOf(m Message, now time.Time) Payload {
 	if id == "" {
 		id = fmt.Sprintf("sa-%d", now.UnixNano())
 	}
-	return Payload{V: 1, Kind: kind, ID: id, Rule: m.RuleID, Hex: m.Hex, Type: m.Type, Title: m.Title, Body: m.Message,
-		Priority: m.Priority, State: m.State, At: now.Unix(), Pos: m.Pos}
+	return Payload{V: 1, Kind: kind, ID: id, Rule: m.RuleID, Hex: m.Hex, Type: m.Type, Title: StateDot(m.State) + m.Title,
+		Body: m.Message, Priority: m.Priority, State: m.State, At: now.Unix(), Pos: m.Pos}
+}
+
+// StateDot goes in front of a notification's title on the phone: green while the aircraft
+// is heard, red once it's out of range. Only there: history and logs keep the plain title.
+func StateDot(state string) string {
+	switch state {
+	case "live":
+		return "🟢 "
+	case "gone":
+		return "🔴 "
+	}
+	return ""
 }
 
 // recordSize keeps the encrypted body under ntfy's default 4096-byte message limit.

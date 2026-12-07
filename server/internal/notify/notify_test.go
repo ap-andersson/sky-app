@@ -24,7 +24,7 @@ func TestFormat(t *testing.T) {
 		Flight: "SVF881", AltBaro: fp(3500), GS: fp(250), Squawk: "7700", Emergency: "general",
 		Lat: fp(58.5), Lon: fp(15.6), Source: "mlat"}
 	m := Format(engine.Event{Rule: r, Aircraft: a})
-	want := "LOCKHEED C-130 Hercules (C130)\n84-0001\n3500 ft · 250 kt · EMERGENCY GENERAL · mlat"
+	want := "LOCKHEED C-130 Hercules (C130) · 84-0001\n3500 ft · 250 kt · EMERGENCY GENERAL · mlat"
 	if m.Title != "SVF881 (Military)" || m.Message != want || m.Priority != 4 || m.Hex != "4ab123" {
 		t.Errorf("got %+v\nmessage:\n%s", m, m.Message)
 	}

@@ -22,7 +22,7 @@ receiver ──aircraft.json──> sky-alert ──Web Push (encrypted)──> 
   awake. The rule format and matcher are shared with the app, which runs the same test cases
   (`internal/rules/testdata/match_cases.json`).
 - **A notification per rule and aircraft**, kept up to date every 2 minutes while the aircraft
-  matches, and marked "Out of range" when it's gone (low priority ones are removed instead).
+  matches, and marked out of range when it's gone (🟢 in front of the title turns 🔴) (low priority ones are removed instead).
   A match has to hold for a few seconds and over 3 positions first, so one bad position doesn't
   notify. Each aircraft notifies once per visit; it can notify again after it has been away for the
   rule's re-arm time.

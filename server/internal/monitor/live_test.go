@@ -69,7 +69,7 @@ func TestLiveNotifications(t *testing.T) {
 		byID[u.SequenceID] = u
 	}
 	h, l := byID[seqID("high", mil.Hex)], byID[seqID("low", mil.Hex)]
-	if !strings.HasPrefix(h.Title, notify.Gone) || h.Delete || !strings.HasPrefix(h.Message, "Last seen 14:02") || h.Priority != 4 {
+	if h.State != "gone" || h.Delete || !strings.HasSuffix(h.Message, "\nLast seen 14:02") || h.Priority != 4 {
 		t.Errorf("high gone: %+v", h)
 	}
 	if !l.Delete || l.Hex != mil.Hex {
@@ -81,7 +81,7 @@ func TestLiveNotifications(t *testing.T) {
 
 	// Back within the re-arm time: no new alert, the high one goes live again.
 	fired, upd = step(m, gone.Add(2*time.Minute), []aircraft.Aircraft{mil}, rs)
-	if len(fired) != 0 || len(upd) != 1 || upd[0].SequenceID != seqID("high", mil.Hex) || strings.Contains(upd[0].Title, notify.Gone) {
+	if len(fired) != 0 || len(upd) != 1 || upd[0].SequenceID != seqID("high", mil.Hex) || upd[0].State != "live" {
 		t.Errorf("back: fired %+v, updates %+v", fired, upd)
 	}
 
@@ -94,7 +94,7 @@ func TestLiveNotifications(t *testing.T) {
 	}
 	// ... and once it's gone after that, it's still marked out of range.
 	_, upd = step(m, gone.Add(3*time.Minute+30*time.Second), nil, rs)
-	if len(upd) != 1 || !strings.HasPrefix(upd[0].Title, notify.Gone) {
+	if len(upd) != 1 || upd[0].State != "gone" {
 		t.Errorf("gone after unmatched: %+v", upd)
 	}
 

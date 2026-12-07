@@ -22,18 +22,23 @@ func Format(ev engine.Event) Message {
 		title = ident + " (" + r.Name + ")"
 	}
 
-	// Body: route, type, registration (when the title shows the callsign), then numbers.
+	// Body: the aircraft (type, and the registration when the title shows the callsign),
+	// the route, then numbers.
 	var lines []string
-	if s := routeLine(a.Route); s != "" {
-		lines = append(lines, s)
-	}
+	var plane []string
 	if a.Desc != "" && a.TypeCode != "" {
-		lines = append(lines, fmt.Sprintf("%s (%s)", a.Desc, a.TypeCode))
+		plane = append(plane, fmt.Sprintf("%s (%s)", a.Desc, a.TypeCode))
 	} else if s := firstNonEmpty(a.Desc, a.TypeCode); s != "" {
-		lines = append(lines, s)
+		plane = append(plane, s)
 	}
 	if a.Reg != "" && a.Reg != ident {
-		lines = append(lines, a.Reg)
+		plane = append(plane, a.Reg)
+	}
+	if len(plane) > 0 {
+		lines = append(lines, strings.Join(plane, " · "))
+	}
+	if s := routeLine(a.Route); s != "" {
+		lines = append(lines, s)
 	}
 
 	var info []string
@@ -78,14 +83,10 @@ func Format(ev engine.Event) Message {
 	}
 }
 
-// Gone is put in front of the title when the aircraft is no longer heard.
-const Gone = "Out of range"
-
-// MarkGone turns a notification into its out-of-range version: the state in front of
-// the title, and when the aircraft was last heard.
+// MarkGone turns a notification into its out-of-range version: the state (shown as a red
+// dot in front of the title, see [PayloadOf]) and, last, when the aircraft was last heard.
 func MarkGone(m Message, at time.Time) Message {
-	m.Title = Gone + " · " + m.Title
-	m.Message = "Last seen " + at.Format("15:04") + "\n" + m.Message
+	m.Message = strings.TrimSpace(m.Message + "\nLast seen " + at.Format("15:04"))
 	m.Update = true
 	m.State = "gone"
 	return m
