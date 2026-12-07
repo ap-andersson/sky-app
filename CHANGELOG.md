@@ -2,9 +2,13 @@
 
 Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
 
-## Unreleased
+## v0.1.9
+
+### App
+- **Plain `http://` server addresses work**, such as a receiver at `http://192.168.1.10/tar1090` on your home network. Before, only HTTPS was allowed.
 
 ### Server (sky-alert)
+- **Restarts carry on**: what was notified and which notifications are live are saved in the database, so restarting or upgrading sky-alert no longer notifies again for aircraft that are still around, and notifications already on the phone still get updated and marked out of range.
 - Alert notifications start with 🟢 while the aircraft is heard and 🔴 once it's out of range (instead of "Out of range" in front of the title). The text is reordered: the aircraft (type · registration), the route, the numbers, and "Last seen" last.
 
 ## v0.1.8

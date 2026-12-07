@@ -134,15 +134,24 @@ func (m *Monitor) Run(ctx context.Context) {
 	defer ticker.Stop()
 	prune := time.NewTicker(time.Hour)
 	defer prune.Stop()
+	save := time.NewTicker(saveEvery)
+	defer save.Stop()
+	m.restoreState(ctx)
 	m.pruneHistory(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			close(m.outbox)
 			<-done
+			// ctx is done; the save gets a short time of its own.
+			sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			m.saveState(sctx)
+			cancel()
 			return
 		case <-prune.C:
 			m.pruneHistory(ctx)
+		case <-save.C:
+			m.saveState(ctx)
 		case <-ticker.C:
 			m.poll(ctx)
 		}

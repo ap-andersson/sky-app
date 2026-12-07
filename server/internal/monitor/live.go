@@ -37,7 +37,6 @@ const (
 type liveNote struct {
 	ruleID   string
 	hex      string
-	ev       engine.Event   // latest match, for formatting
 	msg      notify.Message // the live message as last sent
 	state    liveState
 	lastSent time.Time
@@ -60,7 +59,7 @@ func (m *Monitor) track(now time.Time, sent []notify.Message, events map[string]
 			continue
 		}
 		m.live[msg.SequenceID] = &liveNote{
-			ruleID: ev.Rule.ID, hex: ev.Aircraft.Hex, ev: ev, msg: msg, state: stateLive,
+			ruleID: ev.Rule.ID, hex: ev.Aircraft.Hex, msg: msg, state: stateLive,
 			lastSent: now, lastSeen: seenAt(now, &ev.Aircraft), changed: now,
 		}
 	}
@@ -138,8 +137,7 @@ func (m *Monitor) refreshLive(now time.Time, snap *aircraft.Snapshot, rs []*rule
 			if n.state != stateLive {
 				n.state, n.changed = stateLive, now
 			}
-			n.ev = engine.Event{Rule: r, Aircraft: *a, At: now}
-			msg := m.format(n.ev)
+			msg := m.format(engine.Event{Rule: r, Aircraft: *a, At: now})
 			msg.Update = true
 			n.msg, n.lastSent = msg, now
 			out = append(out, msg)

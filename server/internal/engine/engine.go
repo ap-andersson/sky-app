@@ -32,8 +32,8 @@ type state struct {
 	due       bool // the run should notify once it is confirmed
 }
 
-// Engine keeps per (rule, aircraft) state in memory. A restart forgets it, so whatever
-// matches at start-up is notified again.
+// Engine keeps per (rule, aircraft) state in memory. [Engine.Save] and [Engine.Restore]
+// carry what matters across a restart, so what was already notified isn't notified again.
 //
 // A match only counts once it has held for [Engine.Confirm] and over [Engine.ConfirmPositions]
 // different positions, so a single bad position (a CPR or MLAT glitch, a jump into an area)
@@ -130,6 +130,33 @@ func (e *Engine) Evaluate(now time.Time, ac []aircraft.Aircraft, rs []*rules.Com
 		}
 	}
 	return events
+}
+
+// Saved is what [Engine.Save] keeps of one (rule, aircraft): when it last matched and was
+// last notified. The current run isn't kept: after a restart a match starts a new run,
+// which notifies only if the rule's re-arm time or cooldown has passed.
+type Saved struct {
+	Rule       string    `json:"rule"`
+	Hex        string    `json:"hex"`
+	LastMatch  time.Time `json:"last_match"`
+	LastNotify time.Time `json:"last_notify"`
+}
+
+// Save returns the state worth keeping across a restart.
+func (e *Engine) Save() []Saved {
+	out := make([]Saved, 0, len(e.states))
+	for k, st := range e.states {
+		out = append(out, Saved{Rule: k.rule, Hex: k.hex, LastMatch: st.lastMatch, LastNotify: st.lastNotify})
+	}
+	return out
+}
+
+// Restore loads saved state into an engine that hasn't evaluated anything yet. Entries
+// past their rule's re-arm time, or of rules that are gone, are dropped on the next Evaluate.
+func (e *Engine) Restore(saved []Saved) {
+	for _, s := range saved {
+		e.states[key{s.Rule, s.Hex}] = &state{lastMatch: s.LastMatch, lastNotify: s.LastNotify}
+	}
 }
 
 // Matched tells whether the rule matched the aircraft on the last Evaluate.

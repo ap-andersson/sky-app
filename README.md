@@ -48,13 +48,33 @@ changed in Settings, so it works with any tar1090 / ultrafeeder install.
   [UnifiedPush](https://unifiedpush.org/). No account: devices that share a sync key share
   their alerts.
 
-## Install
+## Getting started
 
-Download the APK from the [latest release](https://github.com/ap-andersson/sky-app/releases/latest)
-and open it on the phone (allow installing from your browser or file manager when asked).
-
-Requires **Android 16** or newer. For alerts, also install the
-[ntfy](https://ntfy.sh/) app, which delivers the notifications.
+1. **Install.** Download the APK from the
+   [latest release](https://github.com/ap-andersson/sky-app/releases/latest) and open it on
+   the phone (allow installing from your browser or file manager when asked). Requires
+   **Android 16** or newer.
+2. **Look around.** The app comes set up with the author's public servers (a receiver in
+   Sweden, its airband radio and history), so the map shows traffic right away.
+3. **Use your own receiver.** In **Settings → Servers → ADS-B (tar1090 / ultrafeeder)**, enter
+   the address you open your tar1090 page at, such as `http://192.168.1.10/tar1090` on your
+   home network or `https://adsb.example.com`. A plain `http://` address only works while
+   the phone is on the same network; to see your receiver when you're out, make it reachable
+   over HTTPS (a reverse proxy such as Caddy, Traefik or nginx).
+4. **Radio and history** use [airband-hub](https://github.com/ap-andersson/airband-hub) and
+   [sky-history](https://github.com/ap-andersson/sky-history). Point them at your own if you run
+   them, or keep the defaults. **Reset servers to defaults** at the bottom puts all four back.
+5. **Alerts** (optional):
+   1. Install the [ntfy](https://ntfy.sh/) app ([Play Store](https://play.google.com/store/apps/details?id=io.heckel.ntfy)
+      or [F-Droid](https://f-droid.org/packages/io.heckel.ntfy/)). It delivers the
+      notifications, through the public `ntfy.sh` unless you change its default server.
+      Nothing else to set up.
+   2. Open the **Alerts** tab, tap **Turn on**, then **New** to make your first alert.
+   3. The default alert server watches the author's receiver. To get alerts for traffic
+      around *your* receiver, run your own [sky-alert](server/README.md) (a small Docker image)
+      and enter it under **Settings → Servers → Alerts (sky-alert)**.
+   4. To share alerts with another device, copy the sync key in **Settings → Alerts** and
+      use it on the other device (**Use another key**).
 
 ## Servers
 

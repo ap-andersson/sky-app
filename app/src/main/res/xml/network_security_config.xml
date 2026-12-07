@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- HTTPS everywhere, except the community route API, which asks clients to use plain HTTP
-     to save CPU on its volunteer-run server. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">adsb.im</domain>
-    </domain-config>
+<!-- Plain HTTP is allowed: receivers (tar1090), airband-hub and the like often run on plain
+     http:// on the home network, and the server addresses are the user's own choice. The
+     community route API (adsb.im) also asks clients to use plain HTTP to save CPU on its
+     volunteer-run server. The app's own fixed services use HTTPS. -->
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
 </network-security-config>

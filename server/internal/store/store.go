@@ -100,6 +100,13 @@ var migrations = []string{
 	ALTER TABLE rules DROP COLUMN area;
 	DROP TABLE areas;
 	DROP TABLE lists;`,
+	// v7: the monitor's own state (what it has notified, which notifications are live on
+	// the phones), saved so a restart carries on where it left off.
+	`CREATE TABLE state (
+		name TEXT PRIMARY KEY,
+		data BLOB NOT NULL,
+		saved INTEGER NOT NULL
+	);`,
 }
 
 // Open opens (and creates or migrates) the database at path.
@@ -140,6 +147,23 @@ func Open(path string) (*Store, error) {
 
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
+
+// SaveState stores data under name, replacing what was there.
+func (s *Store) SaveState(ctx context.Context, name string, data []byte, at time.Time) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO state (name, data, saved) VALUES (?, ?, ?)
+		ON CONFLICT (name) DO UPDATE SET data = excluded.data, saved = excluded.saved`, name, data, at.UnixMilli())
+	return err
+}
+
+// LoadState returns what was saved under name, or nil if nothing was.
+func (s *Store) LoadState(ctx context.Context, name string) ([]byte, error) {
+	var data []byte
+	err := s.db.QueryRowContext(ctx, `SELECT data FROM state WHERE name = ?`, name).Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return data, err
+}
 
 // StoredRule is a rule plus bookkeeping.
 type StoredRule struct {

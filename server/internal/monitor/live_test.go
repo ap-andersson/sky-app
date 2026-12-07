@@ -1,6 +1,8 @@
 package monitor
 
 import (
+	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +11,7 @@ import (
 	"github.com/ap-andersson/sky-app/server/internal/engine"
 	"github.com/ap-andersson/sky-app/server/internal/notify"
 	"github.com/ap-andersson/sky-app/server/internal/rules"
+	"github.com/ap-andersson/sky-app/server/internal/store"
 )
 
 func fp(f float64) *float64 { return &f }
@@ -109,5 +112,39 @@ func TestSummarisedNotTracked(t *testing.T) {
 	m.track(time.Now(), []notify.Message{{SequenceID: "x", Summary: true}}, map[string]engine.Event{})
 	if len(m.live) != 0 {
 		t.Error("summary was tracked")
+	}
+}
+
+// A restart carries on: what was notified isn't notified again, and the notification on
+// the phone is still marked out of range when the aircraft goes.
+func TestStateAcrossRestart(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "sky-alert.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	ctx := context.Background()
+	newMonitor := func() *Monitor {
+		return &Monitor{cfg: Config{MaxSeen: time.Minute}, store: st,
+			eng: engine.New(time.Minute), live: map[string]*liveNote{}}
+	}
+	rs := []*rules.Compiled{rule(t, "high", 4)}
+	mil := aircraft.Aircraft{Hex: "4ab123", Reg: "84-0001", DBFlags: aircraft.FlagMilitary, AltBaro: fp(3000)}
+	t0 := time.Date(2026, 12, 7, 14, 0, 0, 0, time.Local)
+
+	m := newMonitor()
+	if fired, _ := step(m, t0, []aircraft.Aircraft{mil}, rs); len(fired) != 1 {
+		t.Fatalf("first poll fired %d", len(fired))
+	}
+	m.saveState(ctx)
+
+	m = newMonitor()
+	m.restoreState(ctx)
+	if fired, upd := step(m, t0.Add(30*time.Second), []aircraft.Aircraft{mil}, rs); len(fired) != 0 || len(upd) != 0 {
+		t.Errorf("after restart, still there: fired %+v, updates %+v", fired, upd)
+	}
+	_, upd := step(m, t0.Add(time.Minute), nil, rs)
+	if len(upd) != 1 || upd[0].State != "gone" || upd[0].SequenceID != seqID("high", mil.Hex) {
+		t.Errorf("after restart, gone: %+v", upd)
 	}
 }

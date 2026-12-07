@@ -22,10 +22,13 @@ receiver ──aircraft.json──> sky-alert ──Web Push (encrypted)──> 
   awake. The rule format and matcher are shared with the app, which runs the same test cases
   (`internal/rules/testdata/match_cases.json`).
 - **A notification per rule and aircraft**, kept up to date every 2 minutes while the aircraft
-  matches, and marked out of range when it's gone (🟢 in front of the title turns 🔴) (low priority ones are removed instead).
-  A match has to hold for a few seconds and over 3 positions first, so one bad position doesn't
-  notify. Each aircraft notifies once per visit; it can notify again after it has been away for the
-  rule's re-arm time.
+  matches, and marked out of range when it's gone: the 🟢 in front of the title turns 🔴 (low
+  priority ones are removed instead). A match has to hold for a few seconds and over 3
+  positions first, so one bad position doesn't notify. Each aircraft notifies once per visit;
+  it can notify again after it has been away for the rule's re-arm time.
+- **Restarts carry on**: what was notified and which notifications are live are saved in the
+  database (every minute and when stopping), so a restart or upgrade doesn't notify again and
+  the notifications already on the phones still get updated.
 - **Rate limit**: at most `SKYALERT_MAX_PER_MINUTE` new notifications per key and minute; the
   rest are folded into one summary.
 - **Routes** (origin, destination) come from the [adsb.im](https://adsb.im/) route API, batched
