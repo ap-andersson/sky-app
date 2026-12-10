@@ -9,18 +9,18 @@ import se.andynet.skyapp.R
  */
 enum class IconClass(val id: String, @DrawableRes val drawable: Int, val scale: Float) {
     JET_NARROW("jet_narrow", R.drawable.ac_jet_narrow, 1.0f),
-    JET_WIDE("jet_wide", R.drawable.ac_jet_wide, 1.18f),
-    JET_QUAD("jet_quad", R.drawable.ac_jet_quad, 1.25f),
+    JET_WIDE("jet_wide", R.drawable.ac_jet_wide, 1.15f),
+    JET_QUAD("jet_quad", R.drawable.ac_jet_quad, 1.2f),
     JET_REGIONAL("jet_regional", R.drawable.ac_jet_regional, 0.9f),
-    BIZJET("bizjet", R.drawable.ac_bizjet, 0.82f),
-    TURBOPROP("turboprop", R.drawable.ac_turboprop, 0.92f),
-    LIGHT("light", R.drawable.ac_light, 0.78f),
+    BIZJET("bizjet", R.drawable.ac_bizjet, 0.87f),
+    TURBOPROP("turboprop", R.drawable.ac_turboprop, 0.85f),
+    LIGHT("light", R.drawable.ac_light, 0.75f),
     HELICOPTER("helicopter", R.drawable.ac_helicopter, 0.85f),
     GLIDER("glider", R.drawable.ac_glider, 0.85f),
     BALLOON("balloon", R.drawable.ac_balloon, 0.8f),
-    DRONE("drone", R.drawable.ac_drone, 0.7f),
+    DRONE("drone", R.drawable.ac_drone, 0.65f),
     FIGHTER("fighter", R.drawable.ac_fighter, 0.88f),
-    GENERIC("generic", R.drawable.ac_generic, 0.95f),
+    GENERIC("generic", R.drawable.ac_generic, 0.8f),
 }
 
 /** How the class was found. Only [TABLE] counts as "recognised" for the unknown-types list. */
