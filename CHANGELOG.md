@@ -2,6 +2,15 @@
 
 Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
 
+## v0.1.10
+
+### App
+- **Retuned aircraft icon sizes**: light aircraft, turboprops, drones and unknown types are smaller, bizjets a little bigger, and wide-bodies and four-engine jets a touch smaller.
+- **Labels sit closer to their aircraft**: half the gap they had before.
+
+### Server (sky-alert)
+- No changes.
+
 ## v0.1.9
 
 ### App
