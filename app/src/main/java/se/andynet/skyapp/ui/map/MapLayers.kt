@@ -238,8 +238,12 @@ private fun iconSizeExpr(userScale: Float) = product(literal(userScale * BASE_IC
 
 private fun isSelected() = eq(get("selected"), literal(true))
 
-/** Label offset in ems: clear of the icon's right edge (the icon is ~29 dp at 100 %). */
-private fun labelOffset(iconScale: Float) = arrayOf(1.92f * iconScale + 0.3f, 0f)
+/**
+ * Label offset in ems (11 dp text): just clear of the icon's right edge. A narrow-body is
+ * 28.8 dp wide at 100 %, so its edge is 14.4 dp from the centre; the gap after it is
+ * about 5 dp at 100 % (half of what it was).
+ */
+private fun labelOffset(iconScale: Float) = arrayOf(1.615f * iconScale + 0.15f, 0f)
 
 private fun planeBitmap(context: Context, @DrawableRes res: Int): Bitmap {
     val d = ContextCompat.getDrawable(context, res)!!
