@@ -14,6 +14,13 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/map.png" width="200" alt="Live map with aircraft and airspaces">
+  <img src="docs/screenshots/layers.png" width="200" alt="Map layers">
+  <img src="docs/screenshots/radio.png" width="200" alt="Airband radio">
+  <img src="docs/screenshots/alerts.png" width="200" alt="Alerts">
+</p>
+
 ---
 
 > [!NOTE]
@@ -98,7 +105,7 @@ it's a Docker image (`ghcr.io/ap-andersson/sky-alert`) that runs next to your re
 | `app/` | The Android app |
 | `server/` | sky-alert, the alert server (Go) |
 | `tools/icons/` | Generates the aircraft icons and the app icon |
-| `docs/` | README images |
+| `docs/` | README images and screenshots |
 
 ## Building
 
