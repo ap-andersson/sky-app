@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
@@ -32,6 +33,24 @@ type Pusher struct {
 	VAPIDPrivate string
 	Subscriber   string // contact for the VAPID token: an https URL or an e-mail address
 	Client       *http.Client
+
+	mu       sync.Mutex
+	notFound map[string]*missing // devices whose endpoint answered 404, by id
+	now      func() time.Time    // for tests
+}
+
+// A 404 isn't taken at its word straight away: a reverse proxy in front of ntfy answers
+// 404 while ntfy restarts, and that once removed every device. A device is removed only
+// after its endpoint has answered 404 at least goneAfterTries times over at least
+// goneAfter, with no success in between. 410 Gone is definite and removes it at once.
+const (
+	goneAfter      = time.Hour
+	goneAfterTries = 3
+)
+
+type missing struct {
+	first time.Time
+	tries int
 }
 
 // Payload is what the app receives (decrypted). Version 1.
@@ -136,8 +155,11 @@ func (p *Pusher) SendPayload(ctx context.Context, owner string, pl Payload) erro
 		} else {
 			slog.Warn("push refused", "device", d.ID, "kind", pl.Kind, "status", resp.Status, "body", strings.TrimSpace(string(b)))
 		}
+		if resp.StatusCode != http.StatusNotFound {
+			p.found(d.ID)
+		}
 		switch {
-		case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone:
+		case resp.StatusCode == http.StatusGone || (resp.StatusCode == http.StatusNotFound && p.lost(d.ID)):
 			slog.Info("push endpoint gone, removing device", "device", d.ID)
 			if p.Gone != nil {
 				p.Gone(ctx, d.ID)
@@ -152,4 +174,36 @@ func (p *Pusher) SendPayload(ctx context.Context, owner string, pl Payload) erro
 		return nil
 	}
 	return errors.Join(errs...)
+}
+
+// lost counts a 404 from a device's endpoint and tells whether the device is now
+// considered gone.
+func (p *Pusher) lost(id string) bool {
+	now := time.Now()
+	if p.now != nil {
+		now = p.now()
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.notFound == nil {
+		p.notFound = map[string]*missing{}
+	}
+	m := p.notFound[id]
+	if m == nil {
+		m = &missing{first: now}
+		p.notFound[id] = m
+	}
+	m.tries++
+	if m.tries >= goneAfterTries && now.Sub(m.first) >= goneAfter {
+		delete(p.notFound, id)
+		return true
+	}
+	return false
+}
+
+// found forgets earlier 404s of a device whose endpoint answered something else.
+func (p *Pusher) found(id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.notFound, id)
 }

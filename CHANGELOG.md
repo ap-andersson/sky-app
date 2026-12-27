@@ -2,6 +2,14 @@
 
 Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
 
+## v0.1.11
+
+### App
+- No changes.
+
+### Server (sky-alert)
+- **Devices are no longer dropped during a short ntfy outage.** A reverse proxy in front of ntfy can answer 404 while ntfy restarts, and sky-alert took that as the device having unsubscribed and removed it. Now a device is only removed after its push address has answered 404 for at least an hour (410 Gone still removes it at once), and an alert that hits a 404 is retried and shown as failed instead of quietly lost.
+
 ## v0.1.10
 
 ### App

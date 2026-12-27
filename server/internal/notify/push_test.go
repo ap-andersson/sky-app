@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 )
@@ -123,5 +124,54 @@ func TestGoneEndpointRemovesDevice(t *testing.T) {
 	}
 	if removed != "d9" {
 		t.Errorf("removed %q", removed)
+	}
+}
+
+func TestNotFoundRemovesDeviceOnlyWhenItLasts(t *testing.T) {
+	status := 404
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
+	defer srv.Close()
+	priv, _ := ecdh.P256().GenerateKey(rand.Reader)
+	b64 := base64.RawURLEncoding.EncodeToString
+	vpriv, vpub, _ := webpush.GenerateVAPIDKeys()
+	removed := 0
+	now := time.Date(2026, 12, 13, 16, 52, 0, 0, time.UTC)
+	p := &Pusher{VAPIDPublic: vpub, VAPIDPrivate: vpriv, Subscriber: "x@example.com",
+		Devices: func(ctx context.Context, owner string) ([]PushDevice, error) {
+			return []PushDevice{{ID: "d9", Endpoint: srv.URL, P256dh: b64(priv.PublicKey().Bytes()), Auth: b64(make([]byte, 16))}}, nil
+		},
+		Gone: func(ctx context.Context, id string) { removed++ },
+		now:  func() time.Time { return now },
+	}
+	send := func() error { return p.Send(context.Background(), Message{Owner: "o", Title: "t"}) }
+
+	// A proxy's 404s while ntfy restarts: many tries, but within minutes.
+	for i := 0; i < 5; i++ {
+		if err := send(); err == nil {
+			t.Error("a 404 should fail the send, so it is retried")
+		}
+		now = now.Add(time.Minute)
+	}
+	if removed != 0 {
+		t.Fatalf("removed after a short outage")
+	}
+	// ntfy is back: the 404s are forgotten.
+	status = 200
+	if err := send(); err != nil {
+		t.Fatal(err)
+	}
+	// Later the endpoint is really gone: removed once 404s have lasted an hour.
+	status = 404
+	send()
+	now = now.Add(40 * time.Minute)
+	send()
+	send()
+	if removed != 0 {
+		t.Fatalf("removed before an hour of 404s")
+	}
+	now = now.Add(25 * time.Minute)
+	send()
+	if removed != 1 {
+		t.Fatalf("removed %d times, want 1", removed)
 	}
 }
