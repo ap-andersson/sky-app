@@ -18,6 +18,7 @@ import se.andynet.skyapp.data.airband.AirbandApi
 import se.andynet.skyapp.data.airband.LiveSnapshot
 import se.andynet.skyapp.data.airband.Mount
 import se.andynet.skyapp.data.airband.Transmission
+import se.andynet.skyapp.playback.PlayKind
 import se.andynet.skyapp.playback.PlayerConnection
 import java.time.Duration
 import java.time.Instant
@@ -70,6 +71,29 @@ class RadioViewModel(settingsRepo: SettingsRepository, private val player: Playe
     }
 
     fun setFilter(freq: String?) = _state.update { it.copy(filterFreq = if (it.filterFreq == freq) null else freq) }
+
+    /**
+     * The Radio item's long press: pauses or resumes what's loaded, or starts the first live
+     * stream. The stream list is only polled while the Radio tab shows, so it's fetched here
+     * if there's none yet. [onError] gets a short message if that fails.
+     */
+    fun playOrPauseLive(onError: (String) -> Unit) {
+        if (player.state.value.kind != PlayKind.NONE) {
+            player.togglePlayPause(); return
+        }
+        viewModelScope.launch {
+            try {
+                val snap = _state.value.snapshot ?: api.live().also { s -> _state.update { it.copy(snapshot = s, groups = group(s.recent)) } }
+                val mount = snap.mounts.firstOrNull() ?: run { onError("No live stream right now"); return@launch }
+                playLive(mount)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "live failed", e)
+                onError("Couldn't reach the radio server")
+            }
+        }
+    }
 
     fun playLive(mount: Mount) {
         player.playLive(api.streamUrl(mount), mount.path, mount.name ?: "Live ATC", mount.description)

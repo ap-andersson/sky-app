@@ -1,5 +1,6 @@
 package se.andynet.skyapp
 
+import android.widget.Toast
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -15,6 +16,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.input.pointer.pointerInput
@@ -186,6 +190,13 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
                         else -> tab = item.tab!!
                     }
                 },
+                // Long press on Radio plays or pauses without leaving the current tab.
+                longPressLabel = { i -> if (BarItem.entries[i] == BarItem.RADIO) "Play or pause the radio" else null },
+                onLongPress = { i ->
+                    if (BarItem.entries[i] == BarItem.RADIO) radioVm.playOrPauseLive { msg ->
+                        Toast.makeText(app, msg, Toast.LENGTH_SHORT).show()
+                    }
+                },
             )
         }
     }
@@ -208,7 +219,7 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
         )
 
         if (tab != Tab.MAP) {
-            CoverScreen {
+            CoverScreen(maxWidth = ContentMaxWidth) {
                 // Keeps each tab's scroll position and typed text while it's hidden, so Back
                 // from a History track returns to the same list.
                 tabStates.SaveableStateProvider(tab.name) {
@@ -261,18 +272,27 @@ private fun AppRoot(settings: AppSettings, repo: se.andynet.skyapp.data.Settings
 
         if (showSettings) {
             BackHandler { showSettings = false }
-            CoverScreen { SettingsScreen(settings = settings, repo = repo, onBack = { showSettings = false }) }
+            CoverScreen(maxWidth = ContentMaxWidth) { SettingsScreen(settings = settings, repo = repo, onBack = { showSettings = false }) }
         }
     }
 }
 
-/** A full-screen layer over the map: opaque, and swallows touches so the map below can't pan. */
+/** How wide Radio, Alerts, History and Settings get; on tablets they sit in the middle. */
+private val ContentMaxWidth = 640.dp
+
+/**
+ * A full-screen layer over the map: opaque, and swallows touches so the map below can't pan.
+ * With [maxWidth], the content is at most that wide, centred, on wide screens.
+ */
 @Composable
-private fun CoverScreen(content: @Composable () -> Unit) {
+private fun CoverScreen(maxWidth: Dp = Dp.Unspecified, content: @Composable () -> Unit) {
     Box(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } },
-    ) { content() }
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Box(Modifier.widthIn(max = maxWidth).fillMaxHeight()) { content() }
+    }
 }

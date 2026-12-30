@@ -8,6 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -186,14 +191,7 @@ fun AircraftSheet(
                                     .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f), CircleShape)
                             )
                             SheetHeader(a, route, operator, photo, thumbAlpha = 1f - progress, following = following, onFollowChange = onFollowChange)
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                AltitudeTile(a, trend, Modifier.weight(1.2f))
-                                ValueTile("V/S", Fmt.rate(a.verticalRate), Modifier.weight(1.1f))
-                                ValueTile("Speed", Fmt.knots(a.groundSpeed), Modifier.weight(0.9f))
-                            }
+                            KeyValues(a, trend)
                         }
                     }
                     // Body: only reachable when expanded.
@@ -208,6 +206,105 @@ fun AircraftSheet(
                         SheetBody(a, route, operator, photo, onShowHistory = { onShowHistory(a.hex) }, onCreateAlert = { onCreateAlert(a) })
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Altitude, vertical rate and speed: what the collapsed sheet and the side panel show first. */
+@Composable
+private fun KeyValues(a: Aircraft, trend: Trend) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 10.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AltitudeTile(a, trend, Modifier.weight(1.2f))
+        ValueTile("V/S", Fmt.rate(a.verticalRate), Modifier.weight(1.1f))
+        ValueTile("Speed", Fmt.knots(a.groundSpeed), Modifier.weight(0.9f))
+    }
+}
+
+/** Width of [AircraftSidePanel], not counting the display cutout or system bars at the start. */
+val SidePanelWidth = 360.dp
+
+/**
+ * The selected aircraft as a panel along the left edge, for wide screens in landscape
+ * (tablets, phones on their side), like tar1090's sidebar. It slides in from the left and
+ * shows everything at once, scrollable; there's no collapsed state. [progress] is how far
+ * it is in (0 hidden, 1 fully in), for moving the map and the nav bar along with it.
+ *
+ * Tap the header to close it ([onDismiss]); long press turns following on and off.
+ */
+@Composable
+fun AircraftSidePanel(
+    aircraft: Aircraft?,
+    route: Route?,
+    operator: Operator?,
+    trend: Trend,
+    photo: Photo?,
+    onDismiss: () -> Unit,
+    progress: Float,
+    modifier: Modifier = Modifier,
+    onShowHistory: (String) -> Unit = {},
+    onCreateAlert: (Aircraft) -> Unit = {},
+    following: Boolean = false,
+    onFollowChange: (Boolean) -> Unit = {},
+) {
+    // Keep showing the last aircraft while the panel slides away.
+    var shown by remember { mutableStateOf<Aircraft?>(null) }
+    if (aircraft != null) shown = aircraft
+    if (aircraft == null && progress <= 0f) shown = null
+    val a = shown ?: return
+
+    val density = LocalDensity.current
+    val layoutDir = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val start = WindowInsets.safeDrawing.getLeft(density, layoutDir)
+    val widthPx = with(density) { SidePanelWidth.roundToPx() } + start
+    Surface(
+        modifier = modifier
+            .offset { IntOffset((-widthPx * (1f - progress)).roundToInt(), 0) }
+            .width(with(density) { widthPx.toDp() })
+            .fillMaxHeight(),
+        shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        tonalElevation = 2.dp,
+        shadowElevation = 12.dp,
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 16.dp),
+        ) {
+            val haptics = LocalHapticFeedback.current
+            Row(
+                Modifier.fillMaxWidth().combinedClickable(
+                    onClick = onDismiss,
+                    onLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onFollowChange(!following)
+                    },
+                ).padding(top = 12.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(Modifier.weight(1f)) {
+                    SheetHeader(a, route, operator, photo = null, thumbAlpha = 0f, following = following, onFollowChange = onFollowChange)
+                }
+                Icon(
+                    painterResource(AppIcons.Close),
+                    contentDescription = "Close",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp).clip(CircleShape).clickable(onClick = onDismiss).padding(10.dp).size(22.dp),
+                )
+            }
+            KeyValues(a, trend)
+            Column(
+                Modifier.padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SheetBody(a, route, operator, photo, onShowHistory = { onShowHistory(a.hex) }, onCreateAlert = { onCreateAlert(a) })
             }
         }
     }

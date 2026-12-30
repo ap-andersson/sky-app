@@ -32,4 +32,6 @@ object AppIcons {
     val Trash = Lucide.drawable.lucide_ic_trash_2
     val MapPin = Lucide.drawable.lucide_ic_map_pin
     val Layers = Lucide.drawable.lucide_ic_layers
+    val Maximize = Lucide.drawable.lucide_ic_maximize
+    val Minimize = Lucide.drawable.lucide_ic_minimize
 }

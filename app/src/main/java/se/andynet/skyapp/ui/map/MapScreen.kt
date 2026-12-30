@@ -30,7 +30,19 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.alpha
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.platform.LocalView
+import android.app.Activity
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -113,6 +125,11 @@ fun MapScreen(
     val mapStyle = settings.mapStyle.resolve(isDark(settings.theme))
     val dark = mapStyle.dark
     var expanded by rememberSaveable { mutableStateOf(false) }
+    // Map only: the system bars, the nav bar and the map's buttons and pills are hidden;
+    // aircraft can still be tapped. Not remembered: lasts until left or the map is.
+    var mapOnly by remember { mutableStateOf(false) }
+    if (!active) mapOnly = false
+    MapOnlySystemBars(mapOnly)
 
     // Poll only while the map is showing and the app is in the foreground. On return after
     // a pause, the poll loop fills the gap in the trails from history.
@@ -134,6 +151,10 @@ fun MapScreen(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     /** True from the start of a touch gesture on the map until the camera settles. */
     var userMoving by remember { mutableStateOf(false) }
+    // Map pixels covered by the aircraft side panel on the left (wide screens), or 0.
+    var panelPx by remember { mutableIntStateOf(0) }
+    // What panelPx becomes when an aircraft is selected: the panel's width on wide screens, else 0.
+    var panelOpenPx by remember { mutableIntStateOf(0) }
     var aipKey by remember { mutableStateOf<String?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val currentSettings by rememberUpdatedState(settings)
@@ -186,7 +207,7 @@ fun MapScreen(
                 val st = vm.state.value
                 val a = st.aircraft.firstOrNull { it.hex == st.selectedHex } ?: return@addOnCameraIdleListener
                 val p = m.projection.toScreenLocation(LatLng(a.lat!!, a.lon!!))
-                val dx = p.x - mapView.width / 2f
+                val dx = p.x - (panelPx + (mapView.width - panelPx) / 2f)
                 val dy = p.y - mapView.height / 2f
                 val limit = 48 * context.resources.displayMetrics.density
                 if (dx * dx + dy * dy > limit * limit) vm.setFollowing(false)
@@ -225,13 +246,13 @@ fun MapScreen(
     // Keep MapLibre's attribution button and compass clear of the floating bar and status bar.
     val density = LocalDensity.current
     val topInsetPx = WindowInsets.statusBars.getTop(density)
-    LaunchedEffect(map, bottomInset, topInsetPx) {
+    LaunchedEffect(map, bottomInset, topInsetPx, panelPx, mapOnly) {
         val m = map ?: return@LaunchedEffect
         val margin = with(density) { 8.dp.roundToPx() }
-        val bottom = with(density) { bottomInset.roundToPx() }
-        m.uiSettings.setAttributionMargins(margin, 0, 0, bottom)
-        // Under the layers and filters buttons (two 44 dp buttons, 12 dp margin, 8 dp between).
-        m.uiSettings.setCompassMargins(0, topInsetPx + with(density) { 116.dp.roundToPx() }, with(density) { 12.dp.roundToPx() }, 0)
+        val bottom = if (mapOnly) margin else with(density) { bottomInset.roundToPx() }
+        m.uiSettings.setAttributionMargins(panelPx + margin, 0, 0, bottom)
+        // Under the map-only, layers and filters buttons (44 dp each, 12 dp margin, 8 dp between).
+        m.uiSettings.setCompassMargins(0, topInsetPx + with(density) { 168.dp.roundToPx() }, with(density) { 12.dp.roundToPx() }, 0)
     }
 
     // Fit a history track into view, clear of the banner and the floating UI.
@@ -264,9 +285,9 @@ fun MapScreen(
     // Follow the selected aircraft: keep it in the middle as it moves. Pinch zoom and
     // rotation turn around the middle meanwhile, so the plane stays put.
     val following by vm.following.collectAsStateWithLifecycle()
-    LaunchedEffect(map, following) {
+    LaunchedEffect(map, following, panelPx) {
         val m = map ?: return@LaunchedEffect
-        m.uiSettings.focalPoint = if (following) PointF(mapView.width / 2f, mapView.height / 2f) else null
+        m.uiSettings.focalPoint = if (following) PointF(panelPx + (mapView.width - panelPx) / 2f, mapView.height / 2f) else null
         if (!following) return@LaunchedEffect
         vm.state
             .map { st -> st.aircraft.firstOrNull { it.hex == st.selectedHex }?.let { LatLng(it.lat!!, it.lon!!) } }
@@ -282,7 +303,12 @@ fun MapScreen(
         vm.focus.collect { hex ->
             val a = vm.state.value.aircraft.firstOrNull { it.hex == hex } ?: return@collect
             val zoom = maxOf(m.cameraPosition.zoom, FOCUS_MIN_ZOOM)
-            m.easeCamera(CameraUpdateFactory.newLatLngZoom(LatLng(a.lat!!, a.lon!!), zoom), 600)
+            // focusOn also selects it, which opens the side panel on wide screens: make room
+            // for it here, so the panel's own map shift doesn't cut this move short.
+            panelPx = panelOpenPx
+            val pos = CameraPosition.Builder(m.cameraPosition).target(LatLng(a.lat!!, a.lon!!)).zoom(zoom)
+                .padding(panelOpenPx.toDouble(), 0.0, 0.0, 0.0).build()
+            m.easeCamera(CameraUpdateFactory.newCameraPosition(pos), 600)
         }
     }
 
@@ -320,16 +346,53 @@ fun MapScreen(
         }
     }
 
+    // Wide screens in landscape (tablets, phones on their side) show the selected aircraft in
+    // a panel on the left instead of the bottom sheet. The map moves right by the panel's
+    // width while it's open, and the nav bar stays centred in what's left of the map.
+    val conf = LocalConfiguration.current
+    val wide = conf.screenWidthDp >= WIDE_MIN_DP && conf.screenWidthDp > conf.screenHeightDp
+    LaunchedEffect(wide) { if (wide) expanded = false }
+    val panelOpen = wide && active && selected != null
+    val panelProgress = remember { Animatable(0f) }
+    LaunchedEffect(panelOpen) { panelProgress.animateTo(if (panelOpen) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 500f)) }
+    val panelWidth = SidePanelWidth + with(density) { WindowInsets.safeDrawing.getLeft(density, LocalLayoutDirection.current).toDp() }
+    val panelShift = panelWidth * panelProgress.value
+    val panelWidthPx = with(density) { panelWidth.roundToPx() }
+    panelOpenPx = if (wide) panelWidthPx else 0
+    LaunchedEffect(map, panelOpen, panelWidthPx) {
+        val m = map ?: return@LaunchedEffect
+        val to = if (panelOpen) panelWidthPx else 0
+        val delta = to - panelPx
+        if (delta == 0) return@LaunchedEffect
+        panelPx = to
+        // The middle of the map stays the middle of what's visible: the camera keeps its
+        // target and only the padding changes, so the map moves by half the panel's width and
+        // everything keeps its side of the middle.
+        val w = mapView.width.toFloat()
+        var target = m.cameraPosition.target ?: return@LaunchedEffect
+        // The selected plane: keep it clear of the panel and on screen, and in the middle
+        // while following.
+        val sel = vm.state.value.selected
+        if (panelOpen && sel?.lat != null && sel.lon != null) {
+            val ll = LatLng(sel.lat, sel.lon)
+            val x = m.projection.toScreenLocation(ll).x + delta / 2f
+            val margin = 48 * density.density
+            if (vm.following.value || x > w - margin || x < to + margin) target = ll
+        }
+        val pos = CameraPosition.Builder(m.cameraPosition).target(target).padding(to.toDouble(), 0.0, 0.0, 0.0).build()
+        m.easeCamera(CameraUpdateFactory.newCameraPosition(pos), 350)
+    }
+
     Box(modifier.fillMaxSize()) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
 
         if (active) Column(
-            Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
+            Modifier.align(Alignment.TopCenter).padding(start = panelShift).windowInsetsPadding(WindowInsets.statusBars).padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ConnectionWarning(lastSuccessMs = state.lastSuccessMs, error = state.error)
-            state.notice?.let { msg ->
+            if (!mapOnly) state.notice?.let { msg ->
                 LaunchedEffect(msg) { delay(6000); vm.clearNotice() }
                 Surface(
                     onClick = vm::clearNotice,
@@ -341,7 +404,7 @@ fun MapScreen(
                     Text(msg, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
-            if (activeFilter.isActive && state.historyTrack == null) {
+            if (activeFilter.isActive && state.historyTrack == null && !mapOnly) {
                 val outside = remember(state.aircraft, activeFilter) { state.aircraft.count { !activeFilter.matches(it, state.routeOf(it)) } }
                 FilterPill(
                     outside = outside, dimmed = settings.dimFiltered,
@@ -366,18 +429,41 @@ fun MapScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             MapRoundButton(
-                icon = AppIcons.Layers, description = "Map layers", on = settings.aip.enabled,
-                onClick = { vm.setLayersOpen(true) },
+                icon = if (mapOnly) AppIcons.Minimize else AppIcons.Maximize,
+                description = if (mapOnly) "Show everything" else "Map only",
+                on = false,
+                onClick = { mapOnly = !mapOnly },
+                modifier = Modifier.alpha(if (mapOnly) 0.45f else 1f),
             )
-            MapRoundButton(
-                icon = AppIcons.Funnel, description = "Filters", on = activeFilter.isActive,
-                onClick = { vm.setFiltersOpen(true) },
-            )
+            if (!mapOnly) {
+                MapRoundButton(
+                    icon = AppIcons.Layers, description = "Map layers", on = settings.aip.enabled,
+                    onClick = { vm.setLayersOpen(true) },
+                )
+                MapRoundButton(
+                    icon = AppIcons.Funnel, description = "Filters", on = activeFilter.isActive,
+                    onClick = { vm.setFiltersOpen(true) },
+                )
+            }
         }
 
-        navBar()
+        if (!mapOnly) Box(Modifier.fillMaxSize().padding(start = panelShift)) { navBar() }
+        // Back leaves map only (after closing an open aircraft, whose handler comes later).
+        if (mapOnly) BackHandler { mapOnly = false }
 
-        AircraftSheet(
+        if (wide) AircraftSidePanel(
+            aircraft = if (active) selected else null,
+            route = selected?.let { state.routeOf(it) },
+            operator = selected?.let { state.operatorOf(it) },
+            trend = selected?.let { state.trendOf(it) } ?: Trend.LEVEL,
+            photo = state.selectedPhoto,
+            onDismiss = { vm.select(null) },
+            progress = panelProgress.value,
+            onShowHistory = { hex -> vm.select(null); onShowHistory(hex) },
+            onCreateAlert = onCreateAlert,
+            following = following,
+            onFollowChange = vm::setFollowing,
+        ) else AircraftSheet(
             aircraft = selected,
             route = selected?.let { state.routeOf(it) },
             operator = selected?.let { state.operatorOf(it) },
@@ -416,7 +502,7 @@ fun MapScreen(
             onDismiss = { vm.setLayersOpen(false) },
         )
         if (selected != null) {
-            if (expanded) BackHandler { expanded = false } else BackHandler { vm.select(null) }
+            if (expanded && !wide) BackHandler { expanded = false } else BackHandler { vm.select(null) }
         }
     }
 }
@@ -481,6 +567,21 @@ private fun MapRoundButton(icon: Int, description: String, on: Boolean, onClick:
         Box(contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), contentDescription = description, modifier = Modifier.size(22.dp))
         }
+    }
+}
+
+/** Hides the status and navigation bars while [hidden]; a swipe from the edge shows them for a moment. */
+@Composable
+private fun MapOnlySystemBars(hidden: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, hidden) {
+        val window = (view.context as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        if (hidden && controller != null) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onDispose { if (hidden) controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
 
@@ -625,6 +726,9 @@ private fun buildFeatures(st: MapUiState, se: AppSettings, filter: ActiveFilter)
 }
 
 /** How long the camera takes to glide to a followed plane's new position (it moves once a second). */
+/** Screens at least this wide (dp), in landscape, get the aircraft side panel. */
+private const val WIDE_MIN_DP = 840
+
 private const val FOLLOW_EASE_MS = 900
 
 /** Jumping to an aircraft (a notification, search) zooms in to at least this, keeping the area around it in view. */

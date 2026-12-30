@@ -2,6 +2,17 @@
 
 Each release has the app (APK below the release on GitHub) and the alert server (`ghcr.io/ap-andersson/sky-alert`, same version). The section for a version is used as its release notes.
 
+## v0.1.12
+
+### App
+- **Side panel on tablets and phones in landscape**: on wide screens the selected aircraft opens in a panel on the left, like tar1090's sidebar, instead of the bottom sheet. Everything is in one scrollable panel; ✕ closes it. The map makes room for it and keeps its middle, the nav bar stays centred in the map area, and a plane near the edge is moved into view.
+- **Map only**: a new button above Layers hides everything but the map (system bars, nav bar, buttons and pills). Aircraft can still be tapped. Leave with the same button, now faint in the corner, or Back.
+- **Long press Radio** in the nav bar to play or pause the radio without leaving the tab you're on. It starts the live stream if nothing is loaded.
+- Radio, Alerts, History and Settings are at most 640 dp wide and centred on tablets, instead of stretching across the screen.
+
+### Server (sky-alert)
+- No changes.
+
 ## v0.1.11
 
 ### App

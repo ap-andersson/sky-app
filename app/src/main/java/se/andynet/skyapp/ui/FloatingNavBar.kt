@@ -3,6 +3,9 @@ package se.andynet.skyapp.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.platform.LocalDensity
@@ -57,7 +60,12 @@ fun FloatingNavBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Long press on an item, for the items that have a shortcut (null: none). */
+    onLongPress: (Int) -> Unit = {},
+    /** Spoken label for the long press of an item, or null if it has none. */
+    longPressLabel: (Int) -> String? = { null },
 ) {
+    val haptics = LocalHapticFeedback.current
     // Items share the screen width (minus side margins) up to their full width, so they fit on
     // a phone and a tablet gets roomier buttons.
     val density = LocalDensity.current
@@ -86,7 +94,19 @@ fun FloatingNavBar(
                         .width(itemW)
                         .clip(RoundedCornerShape(percent = 50))
                         .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-                        .clickable(role = Role.Tab, onClick = { onSelect(i) }),
+                        .let { m ->
+                            val label = longPressLabel(i)
+                            if (label == null) m.clickable(role = Role.Tab, onClick = { onSelect(i) })
+                            else m.combinedClickable(
+                                role = Role.Tab,
+                                onClick = { onSelect(i) },
+                                onLongClickLabel = label,
+                                onLongClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onLongPress(i)
+                                },
+                            )
+                        },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
